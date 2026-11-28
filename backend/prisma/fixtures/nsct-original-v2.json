@@ -1,0 +1,1352 @@
+[
+  {
+    "recordId": "ORIG-011",
+    "topicCode": "NETWORKS_CLOUD-01",
+    "difficulty": "easy",
+    "prompt": "Which quantity measures the time a packet takes to travel from sender to receiver?",
+    "options": [
+      "Bandwidth",
+      "Packet size",
+      "Latency",
+      "Signal amplitude"
+    ],
+    "correctIndex": 2,
+    "explanation": "Latency is the elapsed delivery time.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-012",
+    "topicCode": "NETWORKS_CLOUD-02",
+    "difficulty": "easy",
+    "prompt": "Which device normally forwards Ethernet frames using destination MAC addresses?",
+    "options": [
+      "DNS resolver",
+      "Layer 2 switch",
+      "IP router",
+      "Modem"
+    ],
+    "correctIndex": 1,
+    "explanation": "A layer 2 switch learns MAC addresses and forwards frames accordingly.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-013",
+    "topicCode": "NETWORKS_CLOUD-03",
+    "difficulty": "medium",
+    "prompt": "What is the main purpose of a frame check sequence in Ethernet?",
+    "options": [
+      "Detect transmission errors",
+      "Assign IP addresses",
+      "Reserve bandwidth",
+      "Encrypt frame contents"
+    ],
+    "correctIndex": 0,
+    "explanation": "The frame check sequence detects many bit errors using a CRC.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-014",
+    "topicCode": "NETWORKS_CLOUD-04",
+    "difficulty": "medium",
+    "prompt": "A router has routes for 10.0.0.0/8 and 10.1.0.0/16. Which route matches 10.1.2.3 most specifically?",
+    "options": [
+      "10.0.0.0/8",
+      "10.1.0.0/16",
+      "Neither",
+      "Both equally"
+    ],
+    "correctIndex": 1,
+    "explanation": "Longest-prefix matching chooses the /16 route.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-015",
+    "topicCode": "NETWORKS_CLOUD-06",
+    "difficulty": "easy",
+    "prompt": "Which protocol resolves a domain name to an IP address?",
+    "options": [
+      "FTP",
+      "SMTP",
+      "SSH",
+      "DNS"
+    ],
+    "correctIndex": 3,
+    "explanation": "DNS provides address records for domain names.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-016",
+    "topicCode": "NETWORKS_CLOUD-07",
+    "difficulty": "easy",
+    "prompt": "Which IEEE standard family defines Wi-Fi wireless LANs?",
+    "options": [
+      "802.15.4",
+      "802.3",
+      "802.1Q",
+      "802.11"
+    ],
+    "correctIndex": 3,
+    "explanation": "IEEE 802.11 defines wireless LAN standards.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-017",
+    "topicCode": "NETWORKS_CLOUD-08",
+    "difficulty": "medium",
+    "prompt": "A cloud provider manages the operating system and runtime while developers deploy their own application code. Which service model fits?",
+    "options": [
+      "Bare-metal colocation",
+      "On-premises hosting",
+      "IaaS",
+      "PaaS"
+    ],
+    "correctIndex": 3,
+    "explanation": "Platform as a service manages the underlying runtime and infrastructure.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-018",
+    "topicCode": "NETWORKS_CLOUD-09",
+    "difficulty": "medium",
+    "prompt": "Which network control permits or denies traffic according to configured rules?",
+    "options": [
+      "Ethernet repeater",
+      "DNS cache",
+      "Firewall",
+      "DHCP lease"
+    ],
+    "correctIndex": 2,
+    "explanation": "A firewall enforces traffic filtering rules.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-019",
+    "topicCode": "NETWORKS_CLOUD-10",
+    "difficulty": "medium",
+    "prompt": "Which approach separates network control decisions from packet forwarding and allows programmable control?",
+    "options": [
+      "Software-defined networking",
+      "Static ARP caching",
+      "Circuit switching",
+      "Frequency modulation"
+    ],
+    "correctIndex": 0,
+    "explanation": "SDN separates the control plane from the data plane.",
+    "section": "NETWORKS_CLOUD"
+  },
+  {
+    "recordId": "ORIG-020",
+    "topicCode": "PROGRAMMING-02",
+    "difficulty": "easy",
+    "prompt": "Which Python type represents an ordered immutable sequence of elements?",
+    "options": [
+      "list",
+      "dict",
+      "set",
+      "tuple"
+    ],
+    "correctIndex": 3,
+    "explanation": "A tuple is immutable and preserves element order.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-021",
+    "topicCode": "PROGRAMMING-03",
+    "difficulty": "medium",
+    "prompt": "What is the result of Python expression 17 // 5?",
+    "options": [
+      "3",
+      "2",
+      "3.4",
+      "4"
+    ],
+    "correctIndex": 0,
+    "explanation": "Floor division returns the integer floor of 17 divided by 5.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-022",
+    "topicCode": "PROGRAMMING-05",
+    "difficulty": "easy",
+    "prompt": "What does a return statement inside a function do?",
+    "options": [
+      "Declares a global variable",
+      "Imports a module",
+      "Ends the function and optionally supplies a value",
+      "Repeats the function body"
+    ],
+    "correctIndex": 2,
+    "explanation": "Return transfers control back to the caller with an optional result.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-023",
+    "topicCode": "PROGRAMMING-07",
+    "difficulty": "easy",
+    "prompt": "What is the length of the Python string 'a b'?",
+    "options": [
+      "3",
+      "1",
+      "2",
+      "4"
+    ],
+    "correctIndex": 0,
+    "explanation": "The space counts as one character between a and b.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-024",
+    "topicCode": "PROGRAMMING-08",
+    "difficulty": "easy",
+    "prompt": "For Python list [4, 7, 9], what does index 1 select?",
+    "options": [
+      "7",
+      "An index error",
+      "9",
+      "4"
+    ],
+    "correctIndex": 0,
+    "explanation": "Python uses zero-based indexing.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-025",
+    "topicCode": "PROGRAMMING-09",
+    "difficulty": "medium",
+    "prompt": "A subclass supplies its own implementation of a method inherited from a parent class. What is this called?",
+    "options": [
+      "Variable shadowing",
+      "Method overloading",
+      "Method overriding",
+      "Object serialization"
+    ],
+    "correctIndex": 2,
+    "explanation": "Overriding replaces inherited method behavior for the subclass.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-026",
+    "topicCode": "PROGRAMMING-10",
+    "difficulty": "medium",
+    "prompt": "In C++, which operator releases memory allocated for a single object with new?",
+    "options": [
+      "sizeof",
+      "delete[]",
+      "free",
+      "delete"
+    ],
+    "correctIndex": 3,
+    "explanation": "A single object allocated with new is released with delete.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-027",
+    "topicCode": "PROGRAMMING-11",
+    "difficulty": "easy",
+    "prompt": "Which Python clause handles a raised exception from a try block?",
+    "options": [
+      "import",
+      "yield",
+      "assert",
+      "except"
+    ],
+    "correctIndex": 3,
+    "explanation": "An except clause handles matching exceptions raised in the try block.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-028",
+    "topicCode": "PROGRAMMING-14",
+    "difficulty": "medium",
+    "prompt": "What is a race condition when two threads update shared data?",
+    "options": [
+      "The result depends on the timing of operations",
+      "Both threads always run at the same speed",
+      "The compiler removes both threads",
+      "The data becomes immutable"
+    ],
+    "correctIndex": 0,
+    "explanation": "Unsynchronized shared operations can yield different outcomes depending on interleaving.",
+    "section": "PROGRAMMING"
+  },
+  {
+    "recordId": "ORIG-029",
+    "topicCode": "DSA-03",
+    "difficulty": "easy",
+    "prompt": "Which structure has nodes linked by edges and can represent arbitrary connections between cities?",
+    "options": [
+      "Stack",
+      "Queue",
+      "Graph",
+      "Array"
+    ],
+    "correctIndex": 2,
+    "explanation": "A graph models vertices and edges between them.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-030",
+    "topicCode": "DSA-04",
+    "difficulty": "medium",
+    "prompt": "What prerequisite is needed for ordinary binary search in an array?",
+    "options": [
+      "The array length is a power of two",
+      "The array is sorted by the search key",
+      "The array contains only integers",
+      "All elements are unique"
+    ],
+    "correctIndex": 1,
+    "explanation": "Binary search relies on sorted order to discard half the range.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-031",
+    "topicCode": "DSA-05",
+    "difficulty": "medium",
+    "prompt": "Which sorting algorithm repeatedly selects the smallest remaining element and moves it into position?",
+    "options": [
+      "Insertion sort",
+      "Merge sort",
+      "Selection sort",
+      "Quicksort"
+    ],
+    "correctIndex": 2,
+    "explanation": "Selection sort selects the minimum of the unsorted portion each pass.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-032",
+    "topicCode": "DSA-06",
+    "difficulty": "medium",
+    "prompt": "What occurs when two distinct keys map to the same hash table bucket?",
+    "options": [
+      "Binary partition",
+      "Hash collision",
+      "Tree rotation",
+      "Stack overflow"
+    ],
+    "correctIndex": 1,
+    "explanation": "A collision occurs when distinct keys map to the same location.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-033",
+    "topicCode": "DSA-07",
+    "difficulty": "medium",
+    "prompt": "Which traversal visits the left subtree, then the node, then the right subtree?",
+    "options": [
+      "Level order",
+      "Preorder",
+      "Postorder",
+      "Inorder"
+    ],
+    "correctIndex": 3,
+    "explanation": "Inorder traversal follows left, root, right.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-034",
+    "topicCode": "DSA-08",
+    "difficulty": "medium",
+    "prompt": "Which algorithm finds shortest paths by edge count in an unweighted graph?",
+    "options": [
+      "Breadth-first search",
+      "Linear probing",
+      "Depth-first search alone",
+      "Selection sort"
+    ],
+    "correctIndex": 0,
+    "explanation": "BFS visits vertices in increasing distance measured by edge count.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-035",
+    "topicCode": "DSA-09",
+    "difficulty": "medium",
+    "prompt": "Which technique stores solutions to overlapping subproblems to avoid recomputing them?",
+    "options": [
+      "Dynamic programming",
+      "Linear scanning",
+      "Brute-force enumeration",
+      "Random sampling"
+    ],
+    "correctIndex": 0,
+    "explanation": "Dynamic programming reuses subproblem solutions.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-036",
+    "topicCode": "DSA-10",
+    "difficulty": "medium",
+    "prompt": "In a min-heap, which element is stored at the root?",
+    "options": [
+      "A maximum element",
+      "The median element",
+      "A minimum element",
+      "The most recently inserted element"
+    ],
+    "correctIndex": 2,
+    "explanation": "The min-heap property places a minimum at its root.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-037",
+    "topicCode": "DSA-12",
+    "difficulty": "easy",
+    "prompt": "A loop visits each of n array elements once, performing constant work per element. What is its time complexity?",
+    "options": [
+      "O(1)",
+      "O(log n)",
+      "O(n squared)",
+      "O(n)"
+    ],
+    "correctIndex": 3,
+    "explanation": "The work grows linearly with the number of elements.",
+    "section": "DSA"
+  },
+  {
+    "recordId": "ORIG-038",
+    "topicCode": "OS-03",
+    "difficulty": "easy",
+    "prompt": "Which term describes a program currently executing with its own process state?",
+    "options": [
+      "File descriptor",
+      "Device driver",
+      "Disk partition",
+      "Process"
+    ],
+    "correctIndex": 3,
+    "explanation": "A process is an executing program with associated state.",
+    "section": "OS"
+  },
+  {
+    "recordId": "ORIG-039",
+    "topicCode": "OS-06",
+    "difficulty": "medium",
+    "prompt": "Which synchronization primitive can enforce exclusive access to a critical section?",
+    "options": [
+      "Page table",
+      "Interrupt vector",
+      "File extension",
+      "Mutex"
+    ],
+    "correctIndex": 3,
+    "explanation": "A mutex permits only one holder at a time.",
+    "section": "OS"
+  },
+  {
+    "recordId": "ORIG-040",
+    "topicCode": "OS-07",
+    "difficulty": "medium",
+    "prompt": "Two processes each hold a resource and wait indefinitely for the resource held by the other. What is this?",
+    "options": [
+      "Paging",
+      "Time slicing",
+      "Deadlock",
+      "Preemption"
+    ],
+    "correctIndex": 2,
+    "explanation": "Circular waiting for held resources can cause deadlock.",
+    "section": "OS"
+  },
+  {
+    "recordId": "ORIG-041",
+    "topicCode": "OS-08",
+    "difficulty": "medium",
+    "prompt": "What does a page table primarily map?",
+    "options": [
+      "File names to extensions",
+      "Virtual pages to physical frames",
+      "CPU instructions to opcodes",
+      "Process IDs to usernames"
+    ],
+    "correctIndex": 1,
+    "explanation": "Page tables translate virtual memory pages to physical frames or indicate nonresidency.",
+    "section": "OS"
+  },
+  {
+    "recordId": "ORIG-042",
+    "topicCode": "SE-02",
+    "difficulty": "easy",
+    "prompt": "Which process model proceeds through sequential requirements, design, implementation and testing phases?",
+    "options": [
+      "Waterfall",
+      "Extreme programming",
+      "Kanban",
+      "Scrum"
+    ],
+    "correctIndex": 0,
+    "explanation": "Waterfall organizes development into sequential phases.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-043",
+    "topicCode": "SE-03",
+    "difficulty": "easy",
+    "prompt": "In Scrum, what is the timeboxed iteration called?",
+    "options": [
+      "Deployment",
+      "Milestone",
+      "Sprint",
+      "Baseline"
+    ],
+    "correctIndex": 2,
+    "explanation": "A sprint is a fixed-length Scrum event containing development work.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-044",
+    "topicCode": "SE-04",
+    "difficulty": "medium",
+    "prompt": "Which requirement is nonfunctional?",
+    "options": [
+      "The search response must arrive within two seconds under specified load",
+      "The admin can deactivate an account",
+      "The user can reset a password",
+      "The system can export a report"
+    ],
+    "correctIndex": 0,
+    "explanation": "Response time is a performance quality constraint rather than a functional operation.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-045",
+    "topicCode": "SE-05",
+    "difficulty": "easy",
+    "prompt": "Which artifact identifies project tasks, their durations and scheduled dates visually?",
+    "options": [
+      "Truth table",
+      "Gantt chart",
+      "Class diagram",
+      "Entity relationship diagram"
+    ],
+    "correctIndex": 1,
+    "explanation": "A Gantt chart displays tasks across a timeline.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-046",
+    "topicCode": "SE-06",
+    "difficulty": "medium",
+    "prompt": "What does high cohesion within a software module mean?",
+    "options": [
+      "It has no internal functions",
+      "It must be written in one file",
+      "It depends on many unrelated modules",
+      "Its responsibilities are closely related"
+    ],
+    "correctIndex": 3,
+    "explanation": "High cohesion means module elements contribute to a focused responsibility.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-047",
+    "topicCode": "SE-07",
+    "difficulty": "medium",
+    "prompt": "Which architecture separates presentation, application logic and data access into distinct layers?",
+    "options": [
+      "Event-only architecture",
+      "Peer-to-peer architecture",
+      "Single monolithic function",
+      "Layered architecture"
+    ],
+    "correctIndex": 3,
+    "explanation": "Layered architecture partitions responsibilities across layers.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-048",
+    "topicCode": "SE-11",
+    "difficulty": "easy",
+    "prompt": "Fixing a defect found after release is which maintenance category?",
+    "options": [
+      "Preventive",
+      "Perfective",
+      "Corrective",
+      "Adaptive"
+    ],
+    "correctIndex": 2,
+    "explanation": "Corrective maintenance resolves existing faults.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-049",
+    "topicCode": "SE-14",
+    "difficulty": "easy",
+    "prompt": "Which tool is primarily used to track changes to source code over time?",
+    "options": [
+      "A load balancer",
+      "A SQL query optimizer",
+      "Git",
+      "A packet switch"
+    ],
+    "correctIndex": 2,
+    "explanation": "Git records version history and supports collaboration.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-050",
+    "topicCode": "SE-15",
+    "difficulty": "medium",
+    "prompt": "What is a risk mitigation plan intended to do?",
+    "options": [
+      "Guarantee every risk will occur",
+      "Remove all project documentation",
+      "Reduce the probability or impact of a risk",
+      "Replace the project schedule"
+    ],
+    "correctIndex": 2,
+    "explanation": "Mitigation reduces likelihood or impact rather than guaranteeing elimination.",
+    "section": "SE"
+  },
+  {
+    "recordId": "ORIG-051",
+    "topicCode": "WEB-03",
+    "difficulty": "easy",
+    "prompt": "Which HTML element creates a hyperlink?",
+    "options": [
+      "a",
+      "div",
+      "span",
+      "p"
+    ],
+    "correctIndex": 0,
+    "explanation": "The anchor element with an href represents a hyperlink.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-052",
+    "topicCode": "WEB-04",
+    "difficulty": "easy",
+    "prompt": "Which CSS property sets the foreground text color?",
+    "options": [
+      "background-color",
+      "color",
+      "font-size",
+      "border-width"
+    ],
+    "correctIndex": 1,
+    "explanation": "The color property defines the text foreground color.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-053",
+    "topicCode": "WEB-05",
+    "difficulty": "medium",
+    "prompt": "Which CSS feature applies styles based on viewport width?",
+    "options": [
+      "Media queries",
+      "URL fragments",
+      "HTML entities",
+      "JavaScript closures"
+    ],
+    "correctIndex": 0,
+    "explanation": "Media queries allow conditional styles based on viewport features.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-054",
+    "topicCode": "WEB-06",
+    "difficulty": "easy",
+    "prompt": "What does JavaScript Array.isArray([]) return?",
+    "options": [
+      "null",
+      "false",
+      "true",
+      "undefined"
+    ],
+    "correctIndex": 2,
+    "explanation": "An empty array is still an array.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-055",
+    "topicCode": "WEB-07",
+    "difficulty": "medium",
+    "prompt": "Which object represents the eventual fulfillment or rejection of an asynchronous JavaScript operation?",
+    "options": [
+      "RegExp",
+      "Set",
+      "Promise",
+      "Map"
+    ],
+    "correctIndex": 2,
+    "explanation": "Promises represent eventual completion or failure.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-056",
+    "topicCode": "WEB-09",
+    "difficulty": "medium",
+    "prompt": "Where should a web application enforce authorization for a protected database operation?",
+    "options": [
+      "Only in CSS",
+      "Only in the browser button state",
+      "On the server",
+      "Only in the page title"
+    ],
+    "correctIndex": 2,
+    "explanation": "Client controls can be bypassed, so the server must enforce access.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-057",
+    "topicCode": "WEB-12",
+    "difficulty": "medium",
+    "prompt": "Which control helps prevent SQL injection when sending user input to a database?",
+    "options": [
+      "Image compression",
+      "Client-side sorting",
+      "Parameterized queries",
+      "CSS escaping"
+    ],
+    "correctIndex": 2,
+    "explanation": "Parameters separate data values from SQL command syntax.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-058",
+    "topicCode": "WEB-13",
+    "difficulty": "medium",
+    "prompt": "What does HTTP caching primarily reduce for reusable responses?",
+    "options": [
+      "The size of every stored password hash",
+      "The number of database columns",
+      "The number of HTML elements in source",
+      "Repeated requests or transfers of unchanged content"
+    ],
+    "correctIndex": 3,
+    "explanation": "A reusable cached response can avoid re-fetching unchanged content.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-059",
+    "topicCode": "WEB-16",
+    "difficulty": "easy",
+    "prompt": "Which HTTP method is intended for retrieving a resource representation without requesting a state change?",
+    "options": [
+      "DELETE",
+      "PATCH",
+      "GET",
+      "POST"
+    ],
+    "correctIndex": 2,
+    "explanation": "GET is defined as a safe retrieval method.",
+    "section": "WEB"
+  },
+  {
+    "recordId": "ORIG-060",
+    "topicCode": "AI_DATA-02",
+    "difficulty": "easy",
+    "prompt": "What is the arithmetic mean of 2, 4 and 9?",
+    "options": [
+      "15",
+      "6",
+      "4",
+      "5"
+    ],
+    "correctIndex": 3,
+    "explanation": "The sum is 15 and division by three gives 5.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-061",
+    "topicCode": "AI_DATA-04",
+    "difficulty": "medium",
+    "prompt": "Why should feature scaling parameters be fitted only on training data before evaluating a model?",
+    "options": [
+      "To avoid information leakage from evaluation data",
+      "To remove every categorical feature",
+      "To guarantee perfect accuracy",
+      "To ensure test data is larger"
+    ],
+    "correctIndex": 0,
+    "explanation": "Fitting on held-out data leaks information into model preparation.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-062",
+    "topicCode": "AI_DATA-05",
+    "difficulty": "easy",
+    "prompt": "Which plot is commonly used to display the distribution of a numeric variable across intervals?",
+    "options": [
+      "Histogram",
+      "Network diagram",
+      "Confusion matrix",
+      "Gantt chart"
+    ],
+    "correctIndex": 0,
+    "explanation": "A histogram groups numeric observations into bins.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-063",
+    "topicCode": "AI_DATA-07",
+    "difficulty": "medium",
+    "prompt": "Which ensemble technique trains many models on bootstrap samples and aggregates predictions?",
+    "options": [
+      "Bagging",
+      "Principal component analysis",
+      "Gradient descent",
+      "One-hot encoding"
+    ],
+    "correctIndex": 0,
+    "explanation": "Bagging combines models trained on bootstrap resamples.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-064",
+    "topicCode": "AI_DATA-08",
+    "difficulty": "medium",
+    "prompt": "Which algorithm groups unlabeled observations around cluster centers?",
+    "options": [
+      "K-means",
+      "Logistic regression",
+      "Linear regression",
+      "Naive Bayes classifier"
+    ],
+    "correctIndex": 0,
+    "explanation": "K-means is an unsupervised clustering method.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-065",
+    "topicCode": "AI_DATA-09",
+    "difficulty": "medium",
+    "prompt": "A classifier correctly predicts 80 of 100 examples. What is its accuracy?",
+    "options": [
+      "80%",
+      "8%",
+      "100%",
+      "20%"
+    ],
+    "correctIndex": 0,
+    "explanation": "Accuracy is the fraction of predictions that are correct.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-066",
+    "topicCode": "AI_DATA-10",
+    "difficulty": "easy",
+    "prompt": "Which technique represents an unordered categorical feature using separate binary indicator columns?",
+    "options": [
+      "Min-max scaling",
+      "Mean imputation",
+      "One-hot encoding",
+      "Standardization"
+    ],
+    "correctIndex": 2,
+    "explanation": "One-hot encoding creates an indicator for each represented category.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-067",
+    "topicCode": "AI_DATA-11",
+    "difficulty": "medium",
+    "prompt": "What is the purpose of an activation function between neural network layers?",
+    "options": [
+      "Force every layer to be identical",
+      "Introduce nonlinear transformations",
+      "Remove all trainable parameters",
+      "Replace the training dataset"
+    ],
+    "correctIndex": 1,
+    "explanation": "Nonlinear activations enable neural networks to model nonlinear relationships.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-068",
+    "topicCode": "AI_DATA-13",
+    "difficulty": "easy",
+    "prompt": "Which NLP task identifies names of people and organizations in text?",
+    "options": [
+      "Audio compression",
+      "Database normalization",
+      "Named entity recognition",
+      "Image segmentation"
+    ],
+    "correctIndex": 2,
+    "explanation": "Named entity recognition identifies and classifies named entities in text.",
+    "section": "AI_DATA"
+  },
+  {
+    "recordId": "ORIG-069",
+    "topicCode": "CYBER-02",
+    "difficulty": "easy",
+    "prompt": "Which information-security property concerns protection against unauthorized modification?",
+    "options": [
+      "Integrity",
+      "Confidentiality",
+      "Availability",
+      "Scalability"
+    ],
+    "correctIndex": 0,
+    "explanation": "Integrity concerns protection against unauthorized modification.",
+    "section": "CYBER"
+  },
+  {
+    "recordId": "ORIG-070",
+    "topicCode": "CYBER-03",
+    "difficulty": "medium",
+    "prompt": "Which operation produces a fixed-length digest of a message without requiring a decryption key?",
+    "options": [
+      "Data compression",
+      "Symmetric encryption",
+      "Cryptographic hashing",
+      "Asymmetric encryption"
+    ],
+    "correctIndex": 2,
+    "explanation": "A cryptographic hash maps input to a digest and is not a reversible encryption operation.",
+    "section": "CYBER"
+  },
+  {
+    "recordId": "ORIG-071",
+    "topicCode": "CYBER-06",
+    "difficulty": "medium",
+    "prompt": "Which control helps mitigate reflected cross-site scripting when rendering untrusted text in HTML?",
+    "options": [
+      "Increasing session lifetime",
+      "Context-appropriate output encoding",
+      "Using larger image files",
+      "Disabling database indexes"
+    ],
+    "correctIndex": 1,
+    "explanation": "Output encoding prevents untrusted text from being interpreted as executable HTML or script in that context.",
+    "section": "CYBER"
+  },
+  {
+    "recordId": "ORIG-072",
+    "topicCode": "CYBER-13",
+    "difficulty": "easy",
+    "prompt": "What is the immediate purpose of incident containment?",
+    "options": [
+      "Erase every backup",
+      "Limit further damage and spread",
+      "Increase access privileges",
+      "Publish all internal logs"
+    ],
+    "correctIndex": 1,
+    "explanation": "Containment limits the scope and effects of an incident.",
+    "section": "CYBER"
+  },
+  {
+    "recordId": "ORIG-073",
+    "topicCode": "DATABASES-03",
+    "difficulty": "easy",
+    "prompt": "Which data model organizes information as tables of rows and columns?",
+    "options": [
+      "Relational",
+      "Document",
+      "Hierarchical",
+      "Graph"
+    ],
+    "correctIndex": 0,
+    "explanation": "The relational model represents data using relations commonly displayed as tables.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-074",
+    "topicCode": "DATABASES-04",
+    "difficulty": "easy",
+    "prompt": "What is the role of a primary key?",
+    "options": [
+      "Automatically sort every query",
+      "Uniquely identify a row",
+      "Allow duplicate row identifiers",
+      "Store the most frequent value"
+    ],
+    "correctIndex": 1,
+    "explanation": "A primary key uniquely identifies rows and cannot be null.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-075",
+    "topicCode": "DATABASES-05",
+    "difficulty": "medium",
+    "prompt": "Which relational algebra operation selects rows satisfying a predicate?",
+    "options": [
+      "Rename",
+      "Selection",
+      "Projection",
+      "Cartesian product"
+    ],
+    "correctIndex": 1,
+    "explanation": "Selection filters tuples according to a condition.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-076",
+    "topicCode": "DATABASES-07",
+    "difficulty": "medium",
+    "prompt": "Which SQL clause filters grouped results after aggregation?",
+    "options": [
+      "WHERE",
+      "LIMIT",
+      "ORDER BY",
+      "HAVING"
+    ],
+    "correctIndex": 3,
+    "explanation": "HAVING filters groups, while WHERE filters input rows.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-077",
+    "topicCode": "DATABASES-08",
+    "difficulty": "medium",
+    "prompt": "Assuming a relation is in first normal form, which normal form additionally eliminates partial dependencies of non-prime attributes on candidate keys?",
+    "options": [
+      "Fourth normal form",
+      "Fifth normal form",
+      "First normal form",
+      "Second normal form"
+    ],
+    "correctIndex": 3,
+    "explanation": "Second normal form eliminates partial dependencies of non-prime attributes on candidate keys.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-078",
+    "topicCode": "DATABASES-09",
+    "difficulty": "easy",
+    "prompt": "Which ACID property ensures a transaction completes entirely or has no effect?",
+    "options": [
+      "Isolation",
+      "Consistency",
+      "Atomicity",
+      "Durability"
+    ],
+    "correctIndex": 2,
+    "explanation": "Atomicity provides all-or-nothing transaction behavior.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-079",
+    "topicCode": "DATABASES-10",
+    "difficulty": "medium",
+    "prompt": "What is a dirty read?",
+    "options": [
+      "Reading data written by a transaction that has not committed",
+      "Reading a row twice after a commit",
+      "Reading only indexed columns",
+      "Reading a database backup"
+    ],
+    "correctIndex": 0,
+    "explanation": "A dirty read observes uncommitted changes that could be rolled back.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-080",
+    "topicCode": "DATABASES-12",
+    "difficulty": "medium",
+    "prompt": "What is a typical trade-off of adding a database index?",
+    "options": [
+      "Automatic removal of all duplicate rows",
+      "Faster suitable reads but extra storage and write overhead",
+      "Guaranteed faster writes with no storage cost",
+      "No need for query predicates"
+    ],
+    "correctIndex": 1,
+    "explanation": "Indexes can accelerate lookups but need storage and maintenance during writes.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-081",
+    "topicCode": "DATABASES-16",
+    "difficulty": "easy",
+    "prompt": "Which database style stores records as JSON-like documents?",
+    "options": [
+      "Flat fixed-width text file",
+      "Document database",
+      "Relational database only",
+      "Hierarchical file system"
+    ],
+    "correctIndex": 1,
+    "explanation": "Document databases store flexible document-shaped records.",
+    "section": "DATABASES"
+  },
+  {
+    "recordId": "ORIG-082",
+    "topicCode": "PROBLEM_SOLVING-02",
+    "difficulty": "easy",
+    "prompt": "A task requires calculating shipping cost based on weight and distance. Which information is required before calculating?",
+    "options": [
+      "The pricing rule for weight and distance",
+      "The color of the delivery truck",
+      "The font of the receipt",
+      "The driver's favorite route"
+    ],
+    "correctIndex": 0,
+    "explanation": "The calculation needs the relationship between inputs and cost.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-083",
+    "topicCode": "PROBLEM_SOLVING-03",
+    "difficulty": "medium",
+    "prompt": "All members of team A completed training. Sara belongs to team A. What follows logically?",
+    "options": [
+      "Sara trained team B",
+      "Only Sara completed training",
+      "Sara completed training",
+      "Sara led the training"
+    ],
+    "correctIndex": 2,
+    "explanation": "The universal premise applies to Sara as a member of team A.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-084",
+    "topicCode": "PROBLEM_SOLVING-03",
+    "difficulty": "medium",
+    "prompt": "If P implies Q and Q is false, what must be true?",
+    "options": [
+      "P is true",
+      "P is false",
+      "P and Q are both true",
+      "Q is true"
+    ],
+    "correctIndex": 1,
+    "explanation": "Modus tollens concludes not P from P implies Q and not Q.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-085",
+    "topicCode": "PROBLEM_SOLVING-04",
+    "difficulty": "easy",
+    "prompt": "An algorithm starts at 5, adds 3 and then multiplies by 2. What does it produce?",
+    "options": [
+      "13",
+      "16",
+      "11",
+      "20"
+    ],
+    "correctIndex": 1,
+    "explanation": "Adding gives 8, then multiplying gives 16.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-086",
+    "topicCode": "PROBLEM_SOLVING-05",
+    "difficulty": "easy",
+    "prompt": "Which representation uses only the digits 0 and 1?",
+    "options": [
+      "Hexadecimal",
+      "Binary",
+      "Octal",
+      "Decimal"
+    ],
+    "correctIndex": 1,
+    "explanation": "Binary is a base-two numeral system.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-087",
+    "topicCode": "PROBLEM_SOLVING-06",
+    "difficulty": "easy",
+    "prompt": "A sequence follows the rule of adding successive odd numbers: 1, 4, 9, 16. What is next?",
+    "options": [
+      "32",
+      "25",
+      "20",
+      "24"
+    ],
+    "correctIndex": 1,
+    "explanation": "The differences are 3, 5, 7 and next 9, giving 25.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-088",
+    "topicCode": "PROBLEM_SOLVING-07",
+    "difficulty": "easy",
+    "prompt": "A device originally costs Rs 8000 and receives a 15% discount. What is the new price?",
+    "options": [
+      "Rs 8150",
+      "Rs 6800",
+      "Rs 7200",
+      "Rs 1200"
+    ],
+    "correctIndex": 1,
+    "explanation": "The discount is Rs 1200, so the price is Rs 6800.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-089",
+    "topicCode": "PROBLEM_SOLVING-07",
+    "difficulty": "medium",
+    "prompt": "A tank fills at 6 liters per minute with no leakage. How long to add 90 liters?",
+    "options": [
+      "12 minutes",
+      "540 minutes",
+      "15 minutes",
+      "18 minutes"
+    ],
+    "correctIndex": 2,
+    "explanation": "Time is volume divided by rate, 90 divided by 6.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-090",
+    "topicCode": "PROBLEM_SOLVING-07",
+    "difficulty": "medium",
+    "prompt": "A bag contains 3 red and 5 blue identical-size balls. What is the probability of drawing a red ball uniformly at random?",
+    "options": [
+      "3/8",
+      "1/3",
+      "3/5",
+      "5/8"
+    ],
+    "correctIndex": 0,
+    "explanation": "Three of the eight equally likely balls are red.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-091",
+    "topicCode": "PROBLEM_SOLVING-07",
+    "difficulty": "medium",
+    "prompt": "Two workers complete 12 identical units in 3 hours together at a constant combined rate. How many units in 5 hours?",
+    "options": [
+      "15",
+      "60",
+      "18",
+      "20"
+    ],
+    "correctIndex": 3,
+    "explanation": "The combined rate is 4 units per hour, yielding 20 in five hours.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-092",
+    "topicCode": "PROBLEM_SOLVING-08",
+    "difficulty": "medium",
+    "prompt": "To find the maximum in a nonempty unsorted list, which initialization works for lists containing only negative numbers too?",
+    "options": [
+      "Set the current maximum to zero",
+      "Set the current maximum to the list length",
+      "Set the current maximum to positive infinity",
+      "Set the current maximum to the first element"
+    ],
+    "correctIndex": 3,
+    "explanation": "The first element is a valid candidate regardless of sign.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-093",
+    "topicCode": "PROBLEM_SOLVING-08",
+    "difficulty": "medium",
+    "prompt": "A nested loop runs its inner body exactly 4 times for each of 6 outer iterations. How many body executions occur?",
+    "options": [
+      "10",
+      "6",
+      "24",
+      "4"
+    ],
+    "correctIndex": 2,
+    "explanation": "There are six groups of four executions.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-094",
+    "topicCode": "PROBLEM_SOLVING-09",
+    "difficulty": "medium",
+    "prompt": "A team compares two designs under identical workloads and measures response time. Which conclusion is supported if design A consistently responds faster?",
+    "options": [
+      "A is always faster under all workloads",
+      "A has no security flaws",
+      "A was faster under the tested workloads",
+      "A is necessarily cheaper to build"
+    ],
+    "correctIndex": 2,
+    "explanation": "The experiment supports a conclusion restricted to the tested conditions.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-095",
+    "topicCode": "PROBLEM_SOLVING-10",
+    "difficulty": "medium",
+    "prompt": "A function should accept ages 18 and above but uses age > 18. Which test exposes the boundary error?",
+    "options": [
+      "Age 18",
+      "Age 25",
+      "Age 17",
+      "Age 19"
+    ],
+    "correctIndex": 0,
+    "explanation": "Age 18 should be accepted but the strict greater-than check rejects it.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-096",
+    "topicCode": "PROBLEM_SOLVING-11",
+    "difficulty": "medium",
+    "prompt": "Algorithm A takes n steps and B takes n squared steps. At n = 100, how many steps does B take?",
+    "options": [
+      "200",
+      "10000",
+      "1000",
+      "100"
+    ],
+    "correctIndex": 1,
+    "explanation": "Squaring 100 yields 10000.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-097",
+    "topicCode": "PROBLEM_SOLVING-12",
+    "difficulty": "easy",
+    "prompt": "A program needs to count how many values in a list are positive. Which operation should be repeated for each value?",
+    "options": [
+      "Check whether it is greater than zero and increment if true",
+      "Multiply the count by the value",
+      "Reset the count to zero after each value",
+      "Sort the whole list after each value"
+    ],
+    "correctIndex": 0,
+    "explanation": "A conditional increment counts exactly the values meeting the predicate.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-098",
+    "topicCode": "PROBLEM_SOLVING-13",
+    "difficulty": "medium",
+    "prompt": "A dataset reports sales of 5, 7 and 8 items on three consecutive days. What total is supported?",
+    "options": [
+      "15 items",
+      "7 items",
+      "20 items",
+      "24 items"
+    ],
+    "correctIndex": 2,
+    "explanation": "Adding the three observed counts gives 20.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-099",
+    "topicCode": "PROBLEM_SOLVING-15",
+    "difficulty": "medium",
+    "prompt": "A bus departs every 20 minutes starting at 08:00. A passenger arrives at 08:27. When is the next scheduled departure?",
+    "options": [
+      "08:47",
+      "08:20",
+      "08:40",
+      "08:30"
+    ],
+    "correctIndex": 2,
+    "explanation": "The departures are 08:00, 08:20 and 08:40.",
+    "section": "PROBLEM_SOLVING"
+  },
+  {
+    "recordId": "ORIG-100",
+    "topicCode": "PROBLEM_SOLVING-16",
+    "difficulty": "easy",
+    "prompt": "Which detail makes a bug report most useful for reproducing a failure?",
+    "options": [
+      "Only the reporter's name",
+      "Specific steps, input and actual versus expected behavior",
+      "Only a general statement that the app is bad",
+      "Only the date of the report"
+    ],
+    "correctIndex": 1,
+    "explanation": "Reproduction steps and observed behavior help developers recreate and diagnose a defect.",
+    "section": "PROBLEM_SOLVING"
+  }
+]
