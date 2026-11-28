@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import {
+  LocalAuthController,
+  MeController
+} from './local-auth.controller.js';
 
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
@@ -12,7 +16,11 @@ import { PrismaModule } from '../prisma/prisma.module.js';
     JwtModule.register({}),
   ],
 
-  controllers: [AuthController],
+ controllers: [
+  AuthController,
+  LocalAuthController,
+  MeController
+],
 
   providers: [
     AuthService,
