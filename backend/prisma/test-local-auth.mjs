@@ -1,9 +1,24 @@
-import 'dotenv/config';import assert from 'node:assert/strict';
+import 'dotenv/config';import assert from 'node:assert/strict';import http from 'node:http';
 if(process.env.NODE_ENV==='production'||process.env.AUTH_LOCAL_HTTP!=='1'||process.env.AUTH_LOCAL_NATIVE!=='1')throw Error('Enable local auth and native flags first');
 const email=process.argv[2];const password=process.env.IQRAVERSE_TEST_PASSWORD;if(!email||!password)throw Error('Supply local test email and IQRAVERSE_TEST_PASSWORD environment variable');
 const port=Number(process.env.PORT||3001);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid port');const base=`http://127.0.0.1:${port}/api/v1`;
 const native={'X-IqraVerse-Client':'native'};const web={'X-IqraVerse-Client':'web','X-IqraVerse-Csrf':'1',Origin:process.env.AUTH_WEB_ORIGIN||'http://localhost:3000'};
-async function call(path,status,{headers={},body,access}={}){const h={...headers};if(body!==undefined)h['Content-Type']='application/json';if(access)h.Authorization=`Bearer ${access}`;const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:h,body:body===undefined?undefined:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(10000)});assert.equal(r.status,status,`${path} HTTP ${r.status}; expected ${status}`);return {data:await r.json(),cookie:r.headers.get('set-cookie')};}
+// Use node:http, not fetch: fetch adds Sec-Fetch-Mode and is rejected by native transport.
+async function call(path,status,{headers={},body,access}={}){
+  const h={...headers};const payload=body===undefined?undefined:JSON.stringify(body);
+  if(payload!==undefined){h['Content-Type']='application/json';h['Content-Length']=Buffer.byteLength(payload);}
+  if(access)h.Authorization=`Bearer ${access}`;
+  const r=await new Promise((resolve,reject)=>{
+    const req=http.request(base+path,{method:payload===undefined?'GET':'POST',headers:h},res=>{
+      let raw='';res.setEncoding('utf8');res.on('data',chunk=>{raw+=chunk;if(raw.length>1024*1024)res.destroy(new Error('Response too large'));});
+      res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,raw,cookie:res.headers['set-cookie']?.[0]}));
+    });req.on('error',reject);req.setTimeout(10000,()=>req.destroy(new Error('HTTP request timed out')));req.end(payload);
+  });
+  let data;try{data=JSON.parse(r.raw);}catch{throw new Error(`${path} returned non-JSON HTTP ${r.status}`);}
+  const code=typeof data?.code==='string'&&/^[A-Z_0-9]{1,80}$/.test(data.code)?` (${data.code})`:'';
+  assert.equal(r.status,status,`${path} HTTP ${r.status}${code}; expected ${status}`);
+  return {data,cookie:r.cookie};
+}
 const logout=async(s,headers=native,body={refreshToken:s.refreshToken})=>call('/auth/logout',200,{headers,body,access:s.accessToken});
 let n,w,wCookie;
 try{
