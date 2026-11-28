@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import { listInput,proposalInput,appendProposal } from './nsct-admin-core.mjs';
+import { requireAdmin,meta } from './nsct-admin-persistence.mjs';
+const id='a595e48d-9ba6-4587-8994-96594689f59a';
+const input={topicId:id,difficulty:'easy',correctOptionId:'B',explanation:'Reviewed explanation',notes:'Checked independently',expectedRevision:0};
+const row={parserOutcome:'valid',reviewStatus:'quarantined',questionVersionId:null,payload:{sourcePayload:{prompt:'Synthetic question',options:['a','b','c','d'],sourceAnswer:'A'}}};
+test('pagination limits and allowed filters',()=>{assert.equal(listInput({batchId:id}).limit,25);assert.throws(()=>listInput({batchId:id,limit:101}));assert.throws(()=>listInput({batchId:id,includeKeys:true}));});
+test('proposal input rejects bad keys and publication fields',()=>{assert.throws(()=>proposalInput({...input,correctOptionId:'Z'}));assert.throws(()=>proposalInput({...input,published:true}));assert.throws(()=>proposalInput({...input,explanation:''}));});
+test('proposal preserves original source and leaves status unchanged',()=>{const p=appendProposal(row,proposalInput(input),id);assert.deepEqual(p.sourcePayload,row.payload.sourcePayload);assert.equal(p.reviewProposals[0].correctOptionId,'B');assert.equal(row.reviewStatus,'quarantined');assert.equal(row.payload.reviewProposals,undefined);});
+test('stale revision and malformed or already published records rejected',()=>{const payload=appendProposal(row,input,id);assert.throws(()=>appendProposal({...row,payload},input,id));assert.throws(()=>appendProposal({...row,parserOutcome:'malformed'},input,id));assert.throws(()=>appendProposal({...row,questionVersionId:id},input,id));});
+test('role rechecked and metadata list excludes payload',async()=>{await assert.rejects(requireAdmin({user:{findFirst:async()=>null}},id),{code:'FORBIDDEN'});await requireAdmin({user:{findFirst:async q=>{assert.equal(q.where.roles.some.role.name,'admin');return {id};}}},id);assert.equal(meta.payload,undefined);});
