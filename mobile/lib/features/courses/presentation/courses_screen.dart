@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/learning_state.dart';
+import 'lesson_screen.dart';
+
 import '../../curriculum/presentation/nsct_catalog_screen.dart';
 import '../../exams/domain/exam.dart';
 import '../../exams/domain/exam_content.dart';
@@ -37,13 +40,7 @@ class CoursesScreen extends StatelessWidget {
                         title: Text(subject),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => Scaffold(
-                            appBar: AppBar(title: Text(subject)),
-                            body: const Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text('Lessons and resources will appear here when available.'),
-                            ),
-                          ),
+                          builder: (_) => StudyGuideScreen(subject: subject),
                         )),
                       )),
                   ],
@@ -63,10 +60,7 @@ class CoursesScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Scaffold(
                 appBar: AppBar(title: Text(category)),
-                body: const Center(child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('No courses available yet.'),
-                )),
+                body: const Center(child: LearningState(icon: Icons.menu_book_outlined, title: 'No courses yet', message: 'New courses will appear here when published.')),
               ),
             )),
           )),
