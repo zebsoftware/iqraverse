@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/theme_provider.dart';
+import '../application/guest_profile.dart';
 import '../../analytics/presentation/analytics_screen.dart';
 import '../../exams/domain/exam.dart';
 
@@ -19,7 +20,7 @@ class ProfileScreen extends ConsumerWidget {
       children: [
         const CircleAvatar(radius: 36, child: Icon(Icons.person_outline, size: 36)),
         const SizedBox(height: 12),
-        Text('Guest student', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+        Text(ref.watch(guestNameProvider), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
         const Text('Not signed in', textAlign: TextAlign.center),
         const SizedBox(height: 24),
         ListTile(
@@ -53,10 +54,19 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 8),
         const Text('Choose your preferred appearance.'),
         const Divider(),
-        const ListTile(
-          leading: Icon(Icons.manage_accounts_outlined),
-          title: Text('Account settings'),
-          subtitle: Text('Requires a connected student account'),
+        ListTile(
+          leading: const Icon(Icons.edit_outlined),
+          title: const Text('Edit display name'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final name = await showDialog<String>(
+              context: context,
+              builder: (_) => _NameDialog(initial: ref.read(guestNameProvider)),
+            );
+            if (context.mounted && name != null) {
+              ref.read(guestNameProvider.notifier).rename(name);
+            }
+          },
         ),
         const ListTile(
           leading: Icon(Icons.info_outline),
@@ -67,4 +77,36 @@ class ProfileScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial});
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Display name'),
+    content: TextField(controller: _controller, maxLength: 60, decoration: const InputDecoration(labelText: 'Your name')),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: () {
+        if (_controller.text.trim().isNotEmpty) {
+          Navigator.pop(context, _controller.text.trim());
+        }
+      }, child: const Text('Save')),
+    ],
+  );
 }
