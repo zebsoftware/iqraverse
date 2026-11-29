@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/nsct_catalog.dart';
+import '../../courses/presentation/lesson_screen.dart';
 
 class NsctCatalogScreen extends StatelessWidget {
   const NsctCatalogScreen({super.key});
@@ -59,6 +60,13 @@ class _CompetencyDetail extends StatelessWidget {
             const SizedBox(height: 12),
             Text('Proposed mock allocation: ${competency.mockQuota} questions'),
             const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => StudyGuideScreen(subject: competency.name),
+              )),
+              child: const Text('Open study resources'),
+            ),
+            const SizedBox(height: 16),
             const Text('Chapters, topics and approved learning resources'),
             const SizedBox(height: 8),
             const Text(
