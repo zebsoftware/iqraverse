@@ -116,13 +116,19 @@ class LocalBackendSession {
 
   static String safeError(Object error) {
     if (error is DioException) {
+      if (error.response == null) {
+        return 'Cannot reach the local backend. Start the server on port 3001, connect your Android device by USB, and run adb reverse tcp:3001 tcp:3001.';
+      }
       final body = error.response?.data;
       final code = body is Map ? body['code'] : null;
       return switch (code) {
         'EMAIL_NOT_VERIFIED' => 'Verify your email before signing in.',
         'INVALID_CREDENTIALS' => 'Invalid email or password.',
-        'ACCOUNT_CONFLICT' => 'An account already exists.',
-        'TRANSPORT_DENIED' => 'Local native transport is not enabled on the server.',
+        'ACCOUNT_CONFLICT' || 'EMAIL_ALREADY_EXISTS' || 'CONFLICT' => 'An account may already exist. Try signing in or ask the backend developer to check the test account.',
+        'VALIDATION_ERROR' => 'Check your email, display name and password (at least 8 characters).',
+        'RATE_LIMITED' => 'Too many requests. Try again later.',
+        'INTERNAL_ERROR' => 'The backend encountered an error. Ask the backend developer to check the server and database.',
+        'TRANSPORT_DENIED' => 'Local native authentication is disabled. Enable AUTH_LOCAL_HTTP=1 and AUTH_LOCAL_NATIVE=1 in the development backend and restart it.',
         'INSUFFICIENT_QUESTION_BANK' => 'Not enough approved questions for these filters.',
         'ACTIVE_SECURE_MOCK' => 'Finish the active secure mock first.',
         'UNAUTHENTICATED' || 'INVALID_SESSION' => 'Session expired. Sign in again.',
