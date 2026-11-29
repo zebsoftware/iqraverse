@@ -1,0 +1,134 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'api_client.dart';
+
+/// Opt-in loopback development only. Never enable this in a release build.
+/// Android physical devices use adb reverse tcp:3001 tcp:3001.
+class LocalBackendSession {
+  LocalBackendSession()
+    : client = createApiClient('http://127.0.0.1:3001/api/v1/');
+
+  static const enabled = kDebugMode &&
+      bool.fromEnvironment('IQRA_LOCAL_BACKEND');
+  static const _key = 'iqraverse.local.refresh';
+  final Dio client;
+  final _storage = const FlutterSecureStorage();
+  Map<String, dynamic>? user;
+  DateTime? _expires;
+  Future<void>? _refreshing;
+
+  void _check() {
+    if (!enabled) throw StateError('Local backend mode is disabled.');
+  }
+
+  Options get _native => Options(
+    contentType: Headers.jsonContentType,
+    headers: {'X-IqraVerse-Client': 'native'},
+  );
+
+  Future<void> register(String email, String password, String name) async {
+    _check();
+    await client.post<dynamic>('auth/register', data: {
+      'email': email.trim(),
+      'password': password,
+      'displayName': name.trim(),
+    });
+  }
+
+  Future<void> login(String email, String password) async {
+    _check();
+    final response = await client.post<Map<String, dynamic>>(
+      'auth/login',
+      options: _native,
+      data: {'email': email.trim(), 'password': password},
+    );
+    await _accept(response.data);
+  }
+
+  Future<void> _accept(Map<String, dynamic>? data) async {
+    final access = data?['accessToken'];
+    final refresh = data?['refreshToken'];
+    final ttl = data?['expiresIn'];
+    final account = data?['user'];
+    if (access is! String || access.isEmpty ||
+        refresh is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(refresh) ||
+        ttl is! int || ttl <= 0 || account is! Map<String, dynamic>) {
+      throw const FormatException('Invalid session response.');
+    }
+    final roles = account['roles'];
+    if (roles is! List || !roles.contains('student')) {
+      throw StateError('Student account required.');
+    }
+    await _storage.write(key: _key, value: refresh);
+    client.options.headers['Authorization'] = 'Bearer $access';
+    user = account;
+    _expires = DateTime.now().add(Duration(seconds: ttl));
+  }
+
+  Future<void> ensureAccess() async {
+    _check();
+    if (user == null) throw StateError('Sign in first.');
+    if (_expires?.isAfter(DateTime.now().add(const Duration(seconds: 30))) ?? false) return;
+    final pending = _refreshing;
+    if (pending != null) return pending;
+    final operation = _rotate();
+    _refreshing = operation;
+    try {
+      await operation;
+    } finally {
+      _refreshing = null;
+    }
+  }
+
+  Future<void> _rotate() async {
+    try {
+      final token = await _storage.read(key: _key);
+      if (token == null) throw StateError('Sign in again.');
+      final response = await client.post<Map<String, dynamic>>(
+        'auth/refresh', options: _native, data: {'refreshToken': token},
+      );
+      await _accept(response.data);
+    } catch (_) {
+      await clear();
+      rethrow;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await ensureAccess();
+      final token = await _storage.read(key: _key);
+      await client.post<dynamic>('auth/logout', options: _native,
+        data: {'refreshToken': token});
+    } finally {
+      await clear();
+    }
+  }
+
+  Future<void> clear() async {
+    user = null;
+    _expires = null;
+    client.options.headers.remove('Authorization');
+    await _storage.delete(key: _key);
+  }
+
+  static String safeError(Object error) {
+    if (error is DioException) {
+      final body = error.response?.data;
+      final code = body is Map ? body['code'] : null;
+      return switch (code) {
+        'EMAIL_NOT_VERIFIED' => 'Verify your email before signing in.',
+        'INVALID_CREDENTIALS' => 'Invalid email or password.',
+        'ACCOUNT_CONFLICT' => 'An account already exists.',
+        'TRANSPORT_DENIED' => 'Local native transport is not enabled on the server.',
+        'INSUFFICIENT_QUESTION_BANK' => 'Not enough approved questions for these filters.',
+        'ACTIVE_SECURE_MOCK' => 'Finish the active secure mock first.',
+        'UNAUTHENTICATED' || 'INVALID_SESSION' => 'Session expired. Sign in again.',
+        _ => 'Request failed. Check the local backend and try again.',
+      };
+    }
+    return 'Unable to complete the request. Check the session and server.';
+  }
+}
