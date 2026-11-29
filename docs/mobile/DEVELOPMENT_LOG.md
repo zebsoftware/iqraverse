@@ -167,3 +167,11 @@ The pasted prototype specifies hierarchy, not pixel-perfect measurements;
 original editable visual prototype unavailable. Published chapters/topics,
 instructor course content, account connection and full secure mock remain
 pending. No fake student records or courses introduced.
+
+## Prototype alignment — 2026-11-29
+User clarified that Courses remains a dedicated primary tab with only Available courses and My courses. Home retains IqraVerse wordmark, compact exam label, study entry, practice/mock shortcuts and actual local progress. Independent Study is accessed through Home and does not require enrollment. Profile > My Examination retains exam switching. Preserve coral/dark branding and five destinations Home, Courses, Practice, Mock Tests, Profile.
+- 3415eae: standalone searchable Study screen.
+- a2e2202: two course lists with honest empty states pending published content and enrollment service.
+- 5f0794c: Home study route and Courses navigation.
+- d250554: regression test covering Study, both course sections and exam switching.
+CI run 46282624871 started; success and new APK not yet verified. Exact original prototype artwork unavailable; no claim of pixel-perfect reproduction. No backend changes.
