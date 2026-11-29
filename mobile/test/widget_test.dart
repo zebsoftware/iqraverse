@@ -22,9 +22,14 @@ void main() {
     await tester.tap(find.text('NSCT'));
     await tester.pumpAndSettle();
     expect(find.text('Your learning journey'), findsOneWidget);
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    expect(find.text('Learn the concepts'), findsOneWidget);
+    expect(find.text('Your subjects'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change examination'));
+    await tester.ensureVisible(find.text('My Examination'));
+    await tester.tap(find.text('My Examination'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('MDCAT'));
     await tester.tap(find.text('MDCAT'));
