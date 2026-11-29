@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:iqraverse/app/app.dart';
 
 void main() {
@@ -21,21 +22,19 @@ void main() {
     await tester.scrollUntilVisible(find.text('NSCT'), -150);
     await tester.tap(find.text('NSCT'));
     await tester.pumpAndSettle();
-    expect(find.text('Your learning journey'), findsOneWidget);
-    await tester.ensureVisible(find.text('Start studying'));
-    await tester.tap(find.text('Start studying'));
+    expect(find.text('Ready to learn?'), findsOneWidget);
+    await tester.ensureVisible(find.text('Explore syllabus'));
+    await tester.tap(find.text('Explore syllabus'));
     await tester.pumpAndSettle();
     expect(find.text('Learn the concepts'), findsOneWidget);
     expect(find.text('Your subjects'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Courses'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
     await tester.pumpAndSettle();
     expect(find.text('Available courses'), findsOneWidget);
     await tester.tap(find.text('My courses'));
     await tester.pumpAndSettle();
     expect(find.text('No enrolled courses'), findsOneWidget);
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('My Examination'));
     await tester.tap(find.text('My Examination'));
@@ -43,7 +42,7 @@ void main() {
     await tester.ensureVisible(find.text('MDCAT'));
     await tester.tap(find.text('MDCAT'));
     await tester.pumpAndSettle();
-    expect(find.text('MDCAT'), findsOneWidget);
-    expect(find.text('NSCT'), findsNothing);
+    expect(find.text('Active workspace · MDCAT'), findsOneWidget);
+    expect(find.text('Active workspace · NSCT'), findsNothing);
   });
 }
