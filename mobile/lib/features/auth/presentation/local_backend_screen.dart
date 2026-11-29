@@ -34,6 +34,14 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     }
   }
 
+  Future<void> _health() async {
+    final response = await session.client.get<Map<String, dynamic>>('health');
+    if (response.data?['status'] != 'ok') {
+      throw const FormatException('Unexpected health response.');
+    }
+    if (mounted) setState(() => _message = 'Backend reachable · health OK');
+  }
+
   Future<void> _load() async {
     await session.ensureAccess();
     final account = await session.client.get<Map<String, dynamic>>('me');
@@ -64,6 +72,8 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         children: [
           const Text('Debug only · USB loopback · Verified test accounts only'),
           const SizedBox(height: 16),
+          OutlinedButton(onPressed: _busy ? null : () => _run(_health),
+            child: const Text('Check backend health')),
           if (_busy) const LinearProgressIndicator(),
           if (_message != null) Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
