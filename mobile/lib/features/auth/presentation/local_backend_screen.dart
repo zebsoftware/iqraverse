@@ -84,10 +84,12 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
               onPressed: _busy ? null : () => _run(() async {
                 if (_register) {
                   await session.register(_email.text, _password.text, _name.text);
-                  if (mounted) setState(() {
-                    _register = false;
-                    _message = 'Account created. Ask the backend developer to complete test-account verification.';
-                  });
+                  if (mounted) {
+                    setState(() {
+                      _register = false;
+                      _message = 'Account created. Ask the backend developer to complete test-account verification.';
+                    });
+                  }
                 } else {
                   await session.login(_email.text, _password.text);
                   await _load();
