@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../analytics/application/practice_history.dart';
 import '../../analytics/presentation/analytics_screen.dart';
 import '../../courses/presentation/courses_screen.dart';
+import '../../courses/presentation/study_screen.dart';
 import '../../exams/application/exam_provider.dart';
 import '../../mock_tests/presentation/mock_screen.dart';
 import '../../practice/presentation/practice_screen.dart';
@@ -20,7 +21,7 @@ class StudentShell extends ConsumerStatefulWidget {
 
 class _StudentShellState extends ConsumerState<StudentShell> {
   int _index = 0;
-  static const _titles = ['Home', 'Study', 'Practice', 'Mock Tests', 'Profile'];
+  static const _titles = ['Home', 'Courses', 'Practice', 'Mock Tests', 'Profile'];
 
   void _open(int index) => setState(() => _index = index);
 
@@ -73,7 +74,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
               const SizedBox(height: 8),
               const Text('Explore concepts at your own pace.'),
               const SizedBox(height: 18),
-              FilledButton(onPressed: () => _open(1), child: const Text('Start studying')),
+              FilledButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Study')), body: SafeArea(child: StudyScreen(exam: exam))))), child: const Text('Start studying')),
             ]),
           ),
           const SizedBox(height: 24),
@@ -99,7 +100,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           )),
         ],
       ),
-      CoursesScreen(exam: exam),
+      CoursesScreen(key: ValueKey(exam), exam: exam),
       PracticeScreen(key: ValueKey(exam), exam: exam),
       MockScreen(exam: exam),
       ProfileScreen(exam: exam, onChangeExam: widget.onChangeExam, onExit: () {
@@ -115,7 +116,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
               const SizedBox(width: 10),
               Text('IqraVerse', style: theme.textTheme.titleLarge),
             ])
-          : Text(_titles[_index]),
+          : Text(_index == 1 ? 'IqraVerse' : _titles[_index]),
       ),
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
       bottomNavigationBar: NavigationBar(
@@ -123,7 +124,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         onDestinationSelected: _open,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Study'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
           NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Mock Tests'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
