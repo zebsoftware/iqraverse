@@ -22,7 +22,7 @@ class AnalyticsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('Local practice only · resets when the app closes'),
+            const Text('Practice statistics for this session'),
             const SizedBox(height: 16),
             Card(
               child: Padding(
@@ -67,7 +67,7 @@ class AnalyticsScreen extends ConsumerWidget {
                 subtitle: Text(record.date.toLocal().toString().split('.').first),
               ),
             const SizedBox(height: 20),
-            const Text('Mock and course results will appear separately after server integration.'),
+            const Text('Mock and course results will appear when available.'),
           ],
         ),
       ),
