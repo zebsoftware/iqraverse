@@ -37,10 +37,10 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           Align(alignment: Alignment.centerLeft, child: Chip(label: Text(exam.label))),
           const SizedBox(height: 12),
           Text('Your learning journey', style: theme.textTheme.headlineMedium),
-          const Text('Learn. Practice. Achieve.'),
+          Text('Build confidence, one session at a time.', style: theme.textTheme.bodyMedium),
           const SizedBox(height: 20),
-          Card(child: Padding(
-            padding: const EdgeInsets.all(20),
+          Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: LinearGradient(colors: [theme.colorScheme.primary.withValues(alpha: .20), theme.colorScheme.secondary.withValues(alpha: .10)])), child: Padding(
+            padding: const EdgeInsets.all(22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Your practice progress', style: theme.textTheme.titleLarge),
               const SizedBox(height: 12),
@@ -53,10 +53,31 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           )),
           const SizedBox(height: 12),
           FilledButton(onPressed: () => setState(() => _index = 2), child: const Text('Start practice')),
-          for (final entry in [(1, Icons.menu_book, 'Explore courses'), (3, Icons.timer_outlined, 'Explore mock tests')])
-            Card(child: ListTile(leading: Icon(entry.$2), title: Text(entry.$3), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => _index = entry.$1))),
+          const SizedBox(height: 18),
+          Text('Your study space', style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
-          const Text('Development preview · local learning data only'),
+          Row(children: [
+            for (final entry in [(1, Icons.menu_book, 'Courses'), (3, Icons.timer_outlined, 'Mock tests')])
+              Expanded(child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Card(child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => setState(() => _index = entry.$1),
+                  child: Padding(padding: const EdgeInsets.all(18), child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(entry.$2, color: theme.colorScheme.primary, size: 30),
+                      const SizedBox(height: 18),
+                      Text(entry.$3, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      const Icon(Icons.arrow_forward, size: 18),
+                    ],
+                  )),
+                )),
+              )),
+          ]),
+          const SizedBox(height: 12),
+
         ],
       ),
       CoursesScreen(exam: exam),
