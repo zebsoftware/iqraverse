@@ -2,11 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/learning_state.dart';
 import '../../exams/domain/exam.dart';
-import '../../exams/domain/exam_content.dart';
-import 'lesson_screen.dart';
 
-/// Study is independent of enrollment. Instructor courses have their own
-/// destination inside this workspace, not in the primary navigation.
+/// Published and enrolled course lists are deliberately empty until the
+/// course service is connected. No fabricated enrollments or instructors.
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key, required this.exam});
   final Exam exam;
@@ -16,98 +14,48 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  String _query = '';
-
-  void _openCourses() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _InstructorCourses(exam: widget.exam),
-    ));
-  }
+  bool _mine = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final subjects = examSubjects(widget.exam);
-    final filtered = subjects.where((s) => s.toLowerCase().contains(_query.toLowerCase())).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        Text('Learn the concepts', style: theme.textTheme.headlineMedium),
+        Text('Courses', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 6),
-        Text('${widget.exam.label} · ${subjects.length} subjects'),
-        const SizedBox(height: 20),
-        TextField(
-          onChanged: (value) => setState(() => _query = value.trim()),
-          decoration: const InputDecoration(
-            hintText: 'Find a subject',
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
+        Text(widget.exam.label, style: theme.textTheme.labelLarge),
         const SizedBox(height: 24),
-        Text('Your subjects', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 12),
-        if (filtered.isEmpty)
-          const LearningState(icon: Icons.search, title: 'No matching subjects', message: 'Try a different search.'),
-        for (final subject in filtered)
-          Card(child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondary.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(12),
+        Row(children: [
+          Expanded(child: ChoiceChip(
+            label: const Text('Available courses'),
+            selected: !_mine,
+            onSelected: (_) => setState(() => _mine = false),
+          )),
+          const SizedBox(width: 8),
+          Expanded(child: ChoiceChip(
+            label: const Text('My courses'),
+            selected: _mine,
+            onSelected: (_) => setState(() => _mine = true),
+          )),
+        ]),
+        const SizedBox(height: 28),
+        Card(child: _mine
+          ? LearningState(
+              icon: Icons.bookmark_border,
+              title: 'No enrolled courses',
+              message: 'Your courses and lesson progress will appear here.',
+              action: FilledButton(
+                onPressed: () => setState(() => _mine = false),
+                child: const Text('Browse courses'),
               ),
-              child: Icon(Icons.menu_book_outlined, color: theme.colorScheme.secondary),
-            ),
-            title: Text(subject, style: theme.textTheme.titleMedium),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => StudyGuideScreen(subject: subject),
+            )
+          : const LearningState(
+              icon: Icons.school_outlined,
+              title: 'No courses available yet',
+              message: 'Published courses will appear here.',
             )),
-          )),
-        const SizedBox(height: 16),
-        Text('Instructor courses', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 12),
-        Card(child: ListTile(
-          contentPadding: const EdgeInsets.all(16),
-          leading: Icon(Icons.school_outlined, color: theme.colorScheme.primary),
-          title: const Text('Explore courses'),
-          subtitle: const Text('Free enrollment and guided lessons'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _openCourses,
-        )),
       ],
-    );
-  }
-}
-
-class _InstructorCourses extends StatelessWidget {
-  const _InstructorCourses({required this.exam});
-  final Exam exam;
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('${exam.label} courses'),
-          bottom: const TabBar(tabs: [Tab(text: 'Explore'), Tab(text: 'My learning')]),
-        ),
-        body: const SafeArea(child: TabBarView(children: [
-          Center(child: LearningState(
-            icon: Icons.school_outlined,
-            title: 'New courses coming soon',
-            message: 'Discover instructor-led lessons when they are published.',
-          )),
-          Center(child: LearningState(
-            icon: Icons.bookmark_border,
-            title: 'Your learning starts here',
-            message: 'Enrolled courses and lesson progress will appear here.',
-          )),
-        ])),
-      ),
     );
   }
 }
