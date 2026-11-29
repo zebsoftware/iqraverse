@@ -36,9 +36,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
-        Text('${widget.exam.label} sample bank · Untimed · Not official exam questions'),
+        Text('${widget.exam.label} practice · Untimed sample questions'),
         const SizedBox(height: 20),
-        const Text('Competency areas'),
+        Text('Choose subjects', style: Theme.of(context).textTheme.titleLarge),
         Wrap(
           spacing: 8,
           children: [
@@ -57,7 +57,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ],
         ),
         const SizedBox(height: 20),
-        const Text('Difficulty'),
+        Text('Difficulty', style: Theme.of(context).textTheme.titleLarge),
         Wrap(
           spacing: 8,
           children: [
@@ -142,7 +142,7 @@ class _PracticeSessionScreenState extends ConsumerState<PracticeSessionScreen> {
                 '${practiceScore(questions, _answers)} / ${questions.length}',
                 style: Theme.of(context).textTheme.displaySmall,
               ),
-              const Text('Sample practice score · Not an official result'),
+              const Text('Practice score'),
               const SizedBox(height: 24),
               for (var i = 0; i < questions.length; i++)
                 Card(
