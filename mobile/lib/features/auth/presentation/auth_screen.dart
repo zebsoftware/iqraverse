@@ -115,6 +115,13 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RecoveryScreen())),
                         child: const Text('Forgot password?'),
                       ),
+                    if (!register)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const VerificationScreen(),
+                        )),
+                        child: const Text('Verify your email'),
+                      ),
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: _submit,
@@ -163,6 +170,47 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password recovery is temporarily unavailable.')));
             }
           }, child: const Text('Request reset')),
+        ],
+      )),
+    );
+  }
+}
+
+class VerificationScreen extends StatefulWidget {
+  const VerificationScreen({super.key});
+
+  @override
+  State<VerificationScreen> createState() => _VerificationScreenState();
+}
+
+class _VerificationScreenState extends State<VerificationScreen> {
+  final _key = GlobalKey<FormState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Icon(Icons.mark_email_read_outlined, size: 64, color: theme.colorScheme.primary),
+          const SizedBox(height: 24),
+          Text('Verify your email', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 8),
+          const Text('Use the email address associated with your student account.'),
+          const SizedBox(height: 24),
+          Form(key: _key, child: TextFormField(
+            decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.mail_outline)),
+            keyboardType: TextInputType.emailAddress,
+            validator: AuthValidation.email,
+          )),
+          const SizedBox(height: 20),
+          FilledButton(onPressed: () {
+            if (_key.currentState?.validate() ?? false) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email verification is currently unavailable.')));
+            }
+          }, child: const Text('Request verification')),
         ],
       )),
     );
