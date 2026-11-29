@@ -14,8 +14,8 @@ class NsctCatalogScreen extends StatelessWidget {
         Text('NSCT curriculum', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 8),
         const Text(
-          '10 competency areas · proposed mock allocation. '
-          'Preview catalog from team blueprint v3.3.',
+          '10 competency areas · planned mock allocation. '
+          'Choose an area to explore.',
         ),
         const SizedBox(height: 16),
         for (final competency in nsctCompetencies)
@@ -62,7 +62,7 @@ class _CompetencyDetail extends StatelessWidget {
             const Text('Chapters, topics and approved learning resources'),
             const SizedBox(height: 8),
             const Text(
-              'The published syllabus is not connected in this preview. '
+              'Learning resources will appear here when available. '
               'No course enrollment is required for independent curriculum.',
             ),
           ],
