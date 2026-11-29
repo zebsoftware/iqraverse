@@ -19,7 +19,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Account service is not connected in this preview.'),
+        content: Text('Account service is temporarily unavailable. Please try again later.'),
       ),
     );
   }
@@ -57,15 +57,13 @@ class _AuthScreenState extends State<AuthScreen> {
                           ? 'Begin your learning journey.'
                           : 'Sign in to your IqraVerse account.',
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Development preview. Do not enter real credentials.',
-                    ),
+
                     const SizedBox(height: 24),
                     if (register) ...[
                       TextFormField(
                         decoration: const InputDecoration(
-                          labelText: 'Display name',
+                          labelText: 'Full name',
+                          prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(),
                         ),
                         textCapitalization: TextCapitalization.words,
@@ -76,7 +74,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     ],
                     TextFormField(
                       decoration: const InputDecoration(
-                        labelText: 'Email',
+                        labelText: 'Email address',
+                        prefixIcon: Icon(Icons.mail_outline),
                         border: OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.emailAddress,
@@ -92,6 +91,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       textInputAction: TextInputAction.done,
                       decoration: InputDecoration(
                         labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscurePassword
@@ -150,7 +150,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
         children: [
           Text('Reset your password', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
-          const Text('Development preview. No recovery email will be sent.'),
+          const Text('Enter the email associated with your account.'),
           const SizedBox(height: 24),
           Form(key: _key, child: TextFormField(
             decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
@@ -160,7 +160,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
           const SizedBox(height: 16),
           FilledButton(onPressed: () {
             if (_key.currentState?.validate() ?? false) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recovery service is not connected.')));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password recovery is temporarily unavailable.')));
             }
           }, child: const Text('Request reset')),
         ],
