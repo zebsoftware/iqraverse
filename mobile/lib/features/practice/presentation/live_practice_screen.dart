@@ -1,0 +1,184 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/network/local_backend_session.dart';
+import '../../curriculum/data/catalog_repository.dart';
+import '../data/live_practice_repository.dart';
+
+class LivePracticeScreen extends StatefulWidget {
+  const LivePracticeScreen({super.key, required this.session, required this.variant});
+  final LocalBackendSession session;
+  final Map<String, dynamic> variant;
+
+  @override
+  State<LivePracticeScreen> createState() => _LivePracticeScreenState();
+}
+
+class _LivePracticeScreenState extends State<LivePracticeScreen> {
+  late final _repository = LivePracticeRepository(widget.session);
+  final _topics = <String>{};
+  List<Map<String, dynamic>> _subjects = [];
+  Map<String, dynamic>? _attempt;
+  Map<String, dynamic>? _result;
+  Map<String, dynamic>? _progress;
+  Map<String, dynamic>? _history;
+  final _answers = <String, String>{};
+  String _difficulty = 'mixed';
+  int _count = 5;
+  int _index = 0;
+  bool _busy = false;
+  String? _error;
+  String? _key;
+
+  String get _variant => widget.variant['id'] as String;
+  String get _syllabus => widget.variant['activeSyllabusId'] as String;
+  bool get _nsct => widget.variant['examCode'] == 'NSCT';
+
+  @override
+  void initState() {
+    super.initState();
+    _run(() async {
+      await widget.session.ensureAccess();
+      _subjects = await CatalogRepository(widget.session.client).subjects(
+        _variant, syllabusVersionId: _syllabus,
+      );
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) setState(() => _error = LocalBackendSession.safeError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _start() async {
+    _key ??= LivePracticeRepository.newKey();
+    final attempt = await _repository.create(variantId: _variant,
+      topicIds: _topics.toList(), difficulty: _difficulty, count: _count, key: _key!);
+    final items = attempt['items'];
+    if (items is! List || items.isEmpty) throw const FormatException('Missing items');
+    _attempt = attempt;
+    _result = null;
+    _index = 0;
+    _answers.clear();
+    final saved = attempt['savedAnswers'];
+    if (saved is List) {
+      for (final answer in saved) {
+        if (answer is Map && answer['itemId'] is String && answer['answer'] is String) {
+          _answers[answer['itemId'] as String] = answer['answer'] as String;
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final attempt = _attempt;
+    final result = _result;
+    final items = attempt?['items'] as List? ?? [];
+    final item = items.isEmpty ? null : items[_index] as Map;
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.variant['name']}')),
+      body: SafeArea(child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text('Published server content · local development connection'),
+          if (_busy) const LinearProgressIndicator(),
+          if (_error != null) Text(_error!),
+          if (result != null) ...[
+            Text('${result['earnedMarks']} / ${result['availableMarks']}',
+              style: Theme.of(context).textTheme.displaySmall),
+            const Text('Server-graded practice result'),
+            for (final review in (result['review'] as List? ?? []))
+              Card(child: ListTile(title: Text('${review['gradingStatus']}'),
+                subtitle: Text('${review['explanation'] ?? ''}'))),
+            FilledButton(onPressed: _busy ? null : () => setState(() {
+              _attempt = null; _result = null; _key = null;
+            }), child: const Text('New practice')),
+          ] else if (attempt != null && item != null) ...[
+            Text('Question ${_index + 1} of ${items.length} · ${_answers.length} saved'),
+            const SizedBox(height: 16),
+            Text('${item['prompt']}', style: Theme.of(context).textTheme.titleLarge),
+            for (final option in (item['options'] as List))
+              Card(child: ListTile(
+                title: Text('${option['label']}'),
+                selected: _answers[item['id']] == option['id'],
+                onTap: _busy ? null : () => _run(() async {
+                  await _repository.save(attempt['id'] as String, item['id'] as String, option['id'] as String);
+                  _answers[item['id'] as String] = option['id'] as String;
+                }),
+              )),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous'))),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton(onPressed: _busy || _index + 1 == items.length ? null : () => setState(() => _index++), child: const Text('Next'))),
+            ]),
+            FilledButton(onPressed: _busy ? null : () async {
+              final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+                title: const Text('Submit practice?'),
+                content: Text('${items.length - _answers.length} unanswered.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                  FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Submit')),
+                ],
+              ));
+              if (yes == true && mounted) await _run(() async {
+                _result = await _repository.submit(attempt['id'] as String);
+              });
+            }, child: const Text('Submit for grading')),
+          ] else ...[
+            Text('Published curriculum', style: Theme.of(context).textTheme.headlineSmall),
+            if (_subjects.isEmpty && !_busy) const Text('No published subjects loaded.'),
+            for (final subject in _subjects)
+              ExpansionTile(title: Text('${subject['name']}'), children: [
+                for (final topic in (subject['topics'] as List? ?? []))
+                  CheckboxListTile(
+                    title: Text('${topic['name']}'),
+                    subtitle: Text('${topic['chapterName']}'),
+                    value: _topics.contains(topic['id']),
+                    onChanged: !_nsct || _busy ? null : (value) => setState(() {
+                      _key = null;
+                      if (value == true) {
+                        _topics.add(topic['id'] as String);
+                      } else {
+                        _topics.remove(topic['id']);
+                      }
+                    }),
+                  ),
+              ]),
+            if (_nsct) ...[
+              const Text('Difficulty'),
+              Wrap(spacing: 8, children: [
+                for (final level in ['mixed', 'easy', 'medium', 'hard'])
+                  ChoiceChip(label: Text(level), selected: _difficulty == level,
+                    onSelected: _busy ? null : (_) => setState(() { _difficulty = level; _key = null; })),
+              ]),
+              Text('Questions: $_count'),
+              Slider(value: _count.toDouble(), min: 1, max: 100, divisions: 99,
+                onChanged: _busy ? null : (value) => setState(() { _count = value.round(); _key = null; })),
+              FilledButton(onPressed: _busy || _topics.isEmpty ? null : () => _run(_start), child: const Text('Start server practice')),
+            ] else const Text('Server practice is currently available for NSCT only.'),
+          ],
+          if (attempt == null || result != null) ...[
+            OutlinedButton(onPressed: _busy ? null : () => _run(() async {
+              _progress = await _repository.progress(_variant, _syllabus);
+              _history = await _repository.history(_variant, _syllabus);
+            }), child: const Text('Load server performance')),
+            for (final topic in (_progress?['topics'] as List? ?? []))
+              ListTile(title: Text('${topic['topicName']}'),
+                subtitle: Text('${topic['status']} · ${topic['distinctAnswered']} answered'),
+                trailing: Text(topic['accuracy'] == null ? '—' : '${topic['accuracy']}%')),
+            for (final record in (_history?['items'] as List? ?? []))
+              ListTile(title: Text('${record['earnedMarks']} / ${record['availableMarks']}'),
+                subtitle: Text('${record['submittedAt']}')),
+          ],
+        ],
+      )),
+    );
+  }
+}
