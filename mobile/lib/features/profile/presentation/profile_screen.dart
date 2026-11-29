@@ -25,8 +25,8 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 24),
         ListTile(
           leading: const Icon(Icons.school_outlined),
-          title: const Text('Change examination'),
-          subtitle: Text(exam.label),
+          title: const Text('My Examination'),
+          subtitle: Text('${exam.label} · Change examination'),
           trailing: const Icon(Icons.chevron_right),
           onTap: onChangeExam,
         ),
