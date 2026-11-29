@@ -7,6 +7,7 @@ import '../../analytics/presentation/analytics_screen.dart';
 import '../../courses/presentation/courses_screen.dart';
 import '../../courses/presentation/study_screen.dart';
 import '../../exams/application/exam_provider.dart';
+import '../../exams/domain/exam.dart';
 import '../../mock_tests/presentation/mock_screen.dart';
 import '../../practice/presentation/practice_screen.dart';
 import '../../profile/presentation/profile_screen.dart';
@@ -21,9 +22,16 @@ class StudentShell extends ConsumerStatefulWidget {
 
 class _StudentShellState extends ConsumerState<StudentShell> {
   int _index = 0;
-  static const _titles = ['Home', 'Courses', 'Practice', 'Mock Tests', 'Profile'];
+  static const _titles = ['Home', 'Study', 'Practice', 'Courses', 'Profile'];
 
   void _open(int index) => setState(() => _index = index);
+
+  void _openMock(BuildContext context, Exam exam) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+      appBar: AppBar(title: Text('${exam.label} mock examination')),
+      body: SafeArea(child: MockScreen(exam: exam)),
+    )));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,13 +56,13 @@ class _StudentShellState extends ConsumerState<StudentShell> {
                 color: colors.secondary.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(exam.label, style: theme.textTheme.labelLarge?.copyWith(color: colors.secondary)),
+              child: Text('Active workspace · ${exam.label}', style: theme.textTheme.labelLarge?.copyWith(color: colors.secondary)),
             ),
           ),
           const SizedBox(height: 14),
-          Text('Your learning journey', style: theme.textTheme.headlineMedium),
+          Text('Ready to learn?', style: theme.textTheme.headlineMedium),
           const SizedBox(height: 6),
-          const Text('Small steps. Greater possibilities.'),
+          const Text('Make every study session count.'),
           const SizedBox(height: 24),
           Container(
             decoration: BoxDecoration(
@@ -68,22 +76,28 @@ class _StudentShellState extends ConsumerState<StudentShell> {
             padding: const EdgeInsets.all(22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('Ready to learn?', style: theme.textTheme.titleLarge)),
+                Expanded(child: Text('Build a strong foundation', style: theme.textTheme.titleLarge)),
                 Icon(Icons.auto_stories_rounded, size: 42, color: colors.primary),
               ]),
               const SizedBox(height: 8),
               const Text('Explore concepts at your own pace.'),
               const SizedBox(height: 18),
-              FilledButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Study')), body: SafeArea(child: StudyScreen(exam: exam))))), child: const Text('Start studying')),
+              FilledButton(onPressed: () => _open(1), child: const Text('Explore syllabus')),
             ]),
           ),
           const SizedBox(height: 24),
           Text('Quick actions', style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: _QuickAction(icon: Icons.quiz_outlined, title: 'Practice', subtitle: 'Build accuracy', onTap: () => _open(2))),
+            Expanded(child: _QuickAction(icon: Icons.menu_book_outlined, title: 'Study syllabus', subtitle: 'Browse topics', onTap: () => _open(1))),
             const SizedBox(width: 12),
-            Expanded(child: _QuickAction(icon: Icons.timer_outlined, title: 'Mock tests', subtitle: 'Test readiness', onTap: () => _open(3))),
+            Expanded(child: _QuickAction(icon: Icons.quiz_outlined, title: 'Build my quiz', subtitle: 'Custom practice', onTap: () => _open(2))),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _QuickAction(icon: Icons.shield_outlined, title: 'Mock examination', subtitle: 'Fixed pattern · Secure', onTap: () => _openMock(context, exam))),
+            const SizedBox(width: 12),
+            Expanded(child: _QuickAction(icon: Icons.insights_outlined, title: 'My progress', subtitle: 'View analytics', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnalyticsScreen(exam: exam))))),
           ]),
           const SizedBox(height: 20),
           Row(children: [
@@ -100,9 +114,9 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           )),
         ],
       ),
-      CoursesScreen(key: ValueKey(exam), exam: exam),
-      PracticeScreen(key: ValueKey(exam), exam: exam),
-      MockScreen(exam: exam),
+      StudyScreen(key: ValueKey('study-${exam.name}'), exam: exam),
+      PracticeScreen(key: ValueKey('practice-${exam.name}'), exam: exam),
+      CoursesScreen(key: ValueKey('courses-${exam.name}'), exam: exam),
       ProfileScreen(exam: exam, onChangeExam: widget.onChangeExam, onExit: () {
         ref.read(historyProvider.notifier).clear();
         context.go('/');
@@ -114,9 +128,12 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           ? Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.auto_stories_rounded, color: colors.primary, size: 28),
               const SizedBox(width: 10),
-              Text('IqraVerse', style: theme.textTheme.titleLarge),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(TextSpan(text: 'Iqra', children: [TextSpan(text: 'Verse', style: TextStyle(color: colors.primary))]), style: theme.textTheme.titleLarge),
+                Text('LEARN · PRACTICE · ACHIEVE', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.1)),
+              ]),
             ])
-          : Text(_index == 1 ? 'IqraVerse' : _titles[_index]),
+          : Text(_titles[_index]),
       ),
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
       bottomNavigationBar: NavigationBar(
@@ -124,9 +141,9 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         onDestinationSelected: _open,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Courses'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Study'),
           NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
-          NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Mock Tests'),
+          NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
