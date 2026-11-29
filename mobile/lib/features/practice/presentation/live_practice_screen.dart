@@ -127,9 +127,11 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                   FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Submit')),
                 ],
               ));
-              if (yes == true && mounted) await _run(() async {
-                _result = await _repository.submit(attempt['id'] as String);
-              });
+              if (yes == true && mounted) {
+                await _run(() async {
+                  _result = await _repository.submit(attempt['id'] as String);
+                });
+              }
             }, child: const Text('Submit for grading')),
           ] else ...[
             Text('Published curriculum', style: Theme.of(context).textTheme.headlineSmall),
