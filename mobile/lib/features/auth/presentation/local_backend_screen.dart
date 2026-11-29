@@ -6,7 +6,8 @@ import '../../practice/presentation/live_practice_screen.dart';
 import 'auth_screen.dart';
 
 class LocalBackendScreen extends StatefulWidget {
-  const LocalBackendScreen({super.key});
+  const LocalBackendScreen({super.key, this.register = false});
+  final bool register;
 
   @override
   State<LocalBackendScreen> createState() => _LocalBackendScreenState();
@@ -18,7 +19,11 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   bool _busy = false;
-  bool _register = false;
+  late bool _register = widget.register;
+  int _tab = 0;
+  Map<String, dynamic>? _selected;
+  List<Map<String, dynamic>> _subjects = [];
+  bool _catalogLoaded = false;
   String? _message;
   List<Map<String, dynamic>> _variants = [];
 
@@ -50,7 +55,117 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     setState(() {
       session.user = account.data ?? session.user;
       _variants = variants;
+      _selected = null;
+      _subjects = [];
+      _catalogLoaded = false;
     });
+  }
+
+  Future<void> _choose(Map<String, dynamic> variant) async {
+    await session.ensureAccess();
+    final subjects = await CatalogRepository(session.client).subjects(
+      variant['id'] as String, syllabusVersionId: variant['activeSyllabusId'] as String,
+    );
+    if (!mounted) return;
+    setState(() {
+      _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0;
+    });
+  }
+
+  void _practice() {
+    final variant = _selected;
+    if (variant == null || _busy) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+      LivePracticeScreen(session: session, variant: variant)));
+  }
+
+  Widget _dashboard(BuildContext context) {
+    final theme = Theme.of(context);
+    final variant = _selected!;
+    final name = '${variant['name']}';
+    final children = <Widget>[];
+    if (_tab == 0) {
+      children.addAll([
+        Text('Ready to learn?', style: theme.textTheme.headlineMedium),
+        Text('Welcome, ${session.user?['displayName'] ?? 'Student'}'),
+        const SizedBox(height: 16),
+        Card(child: ListTile(leading: Icon(Icons.school_outlined, color: theme.colorScheme.primary),
+          title: const Text('Active workspace'), subtitle: Text("$name · ${variant['syllabusEdition']}"))),
+        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Build a strong foundation', style: theme.textTheme.titleLarge),
+            const Text('Explore your published syllabus and practice at your own pace.'),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: () => setState(() => _tab = 1), child: const Text('Explore syllabus')),
+          ],
+        ))),
+        Text('Quick actions', style: theme.textTheme.titleLarge),
+        Card(child: ListTile(leading: const Icon(Icons.quiz_outlined), title: const Text('Build my quiz'),
+          subtitle: const Text('Server practice, results and progress'), onTap: _practice)),
+        Card(child: ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Mock examination'),
+          subtitle: const Text('Awaiting published secure mock APIs'), onTap: () => showDialog<void>(
+            context: context, builder: (context) => AlertDialog(
+              title: const Text('Secure mock unavailable'),
+              content: const Text('Full timed exams require the server blueprint, mock start and integrity event endpoints. No sample will be presented as a full mock.'),
+              actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+            )))),
+        Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: const Text('My progress'),
+          subtitle: const Text('Open server practice and load performance'), onTap: _practice)),
+      ]);
+    } else if (_tab == 1) {
+      children.addAll([
+        Text('Study syllabus', style: theme.textTheme.headlineMedium),
+        Text(name),
+        if (_subjects.isEmpty) const Text('No published subjects.'),
+        for (final subject in _subjects) Card(child: ExpansionTile(title: Text('${subject['name']}'),
+          children: [for (final topic in (subject['topics'] as List? ?? []))
+            ListTile(title: Text('${topic['name']}'), subtitle: Text('${topic['chapterName']}'))])),
+        const Text('Learning resources will appear when the resource API is available.'),
+      ]);
+    } else if (_tab == 2) {
+      children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
+        const Text('Select topics, difficulty and question count.'),
+        FilledButton(onPressed: _practice, child: const Text('Build my quiz'))]);
+    } else if (_tab == 3) {
+      children.addAll([Text('Courses', style: theme.textTheme.headlineMedium),
+        const Text('Published courses are not connected yet.')]);
+    } else {
+      children.addAll([
+        Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineSmall),
+        Text('${session.user?['email'] ?? ''}'),
+        const SizedBox(height: 16),
+        Text('Examination preferences', style: theme.textTheme.titleLarge),
+        for (final candidate in _variants) Card(child: ListTile(
+          title: Text('${candidate['name']}'), subtitle: Text('${candidate['syllabusEdition']}'),
+          trailing: candidate['id'] == variant['id'] ? const Icon(Icons.check) : const Icon(Icons.chevron_right),
+          onTap: _busy ? null : () => _run(() => _choose(candidate)))),
+        OutlinedButton(onPressed: _busy ? null : () => _run(() async {
+          try { await session.logout(); } finally {
+            _variants = []; _selected = null; _subjects = []; _catalogLoaded = false;
+          }
+        }), child: const Text('Sign out')),
+      ]);
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
+        TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
+      ]))),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('Local development · server data'),
+        if (_busy) const LinearProgressIndicator(),
+        if (_message != null) Text(_message!),
+        ...children,
+      ])),
+      bottomNavigationBar: NavigationBar(selectedIndex: _tab,
+        onDestinationSelected: _busy ? null : (index) => setState(() => _tab = index),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Study'),
+          NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
+          NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
+          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+        ]),
+    );
   }
 
   @override
@@ -65,6 +180,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   @override
   Widget build(BuildContext context) {
     final user = session.user;
+    if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Local backend workspace')),
       body: SafeArea(child: ListView(
@@ -125,11 +241,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
               Card(child: ListTile(
                 title: Text('${variant['name']}'),
                 subtitle: Text('${variant['syllabusEdition']}'),
-                onTap: _busy ? null : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => LivePracticeScreen(
-                    session: session, variant: variant,
-                  )),
-                ),
+                onTap: _busy ? null : () => _run(() => _choose(variant)),
               )),
             OutlinedButton(onPressed: _busy ? null : () => _run(() async {
               try { await session.logout(); } finally { _variants = []; }
