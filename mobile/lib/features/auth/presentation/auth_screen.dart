@@ -19,7 +19,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Account service is temporarily unavailable. Please try again later.'),
+        content: Text('This is the offline preview APK. Install iqraverse-debug-apk from Mobile CI and connect the local backend.'),
       ),
     );
   }
@@ -58,6 +58,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           : 'Sign in to your IqraVerse account.',
                     ),
 
+                    const SizedBox(height: 16),
+                    const Text('Offline preview: account requests are disabled. Use the backend-enabled APK from GitHub Actions for real registration and login.'),
                     const SizedBox(height: 24),
                     if (register) ...[
                       TextFormField(
