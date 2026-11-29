@@ -31,7 +31,7 @@ class CoursesScreen extends StatelessWidget {
                 : ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    const Text('Preview subject catalog · published syllabus pending'),
+                    const Text('Explore your subjects'),
                     for (final subject in examSubjects(exam))
                       Card(child: ListTile(
                         title: Text(subject),
@@ -41,7 +41,7 @@ class CoursesScreen extends StatelessWidget {
                             appBar: AppBar(title: Text(subject)),
                             body: const Padding(
                               padding: EdgeInsets.all(24),
-                              child: Text('Published chapters, topics, lessons and permitted resources will appear here after catalog integration.'),
+                              child: Text('Lessons and resources will appear here when available.'),
                             ),
                           ),
                         )),
@@ -65,7 +65,7 @@ class CoursesScreen extends StatelessWidget {
                 appBar: AppBar(title: Text(category)),
                 body: const Center(child: Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('No published courses available in this preview. Enrollment requires the course service.'),
+                  child: Text('No courses available yet.'),
                 )),
               ),
             )),
