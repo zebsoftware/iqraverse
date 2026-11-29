@@ -45,8 +45,8 @@ class _MockPreviewScreenState extends State<MockPreviewScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Submit rehearsal?'),
-        content: Text('${_questions.length - _answers.length} unanswered. Your rehearsal will end.'),
+        title: const Text('Submit timed sample?'),
+        content: Text('${_questions.length - _answers.length} unanswered. Your session will end.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Continue')),
           FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Submit')),
@@ -67,14 +67,14 @@ class _MockPreviewScreenState extends State<MockPreviewScreen> {
   Widget build(BuildContext context) {
     if (_submitted) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Rehearsal complete')),
+        appBar: AppBar(title: const Text('Session complete')),
         body: SafeArea(child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
             const Icon(Icons.check_circle_outline, size: 72),
             const SizedBox(height: 20),
             Text('${_answers.length} of ${_questions.length} answered', style: Theme.of(context).textTheme.headlineSmall),
-            const Text('Interface rehearsal only. No official score or secure result was created.'),
+            const Text('Timed sample completed. No official score is available.'),
             const SizedBox(height: 24),
             FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Return to mock tests')),
           ],
@@ -91,7 +91,7 @@ class _MockPreviewScreenState extends State<MockPreviewScreen> {
       body: SafeArea(child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Local timed interface rehearsal · Not secure or official'),
+          const Text('Timed sample · 3 minutes'),
           const SizedBox(height: 12),
           LinearProgressIndicator(value: _seconds / 180),
           const SizedBox(height: 16),
