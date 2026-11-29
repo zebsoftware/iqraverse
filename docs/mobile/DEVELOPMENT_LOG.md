@@ -151,3 +151,19 @@ Public verification/recovery, secure mock, courses, production transport,
 durable attempt recovery, typed DTOs and pagination UI remain pending.
 No changes to backend or main. Azmat's separate chat was not accessible;
 the audit used committed source.
+
+## Refined mobile prototype alignment (2026-11-29)
+
+User explicitly supplied the refined mobile prototype v3.3 as the UI reference.
+Primary destinations now Home, Study, Practice, Mock Tests, Profile.
+This supersedes the previous Courses-tab decision for mobile UI; coordinate
+the terminology with the team blueprint owner. Courses remain within Study.
+- 84ca785: branded home, compact active exam, study hero, quick actions, actual local progress.
+- b409fbc: searchable exam-specific subjects, study guides, separate instructor course Explore/My learning.
+- 0a95272: Profile > My Examination.
+- 4125e84: navigation regression test exercises Study and examination switch.
+Previous build 46276453579 succeeded at 7597c27. New revision verification pending.
+The pasted prototype specifies hierarchy, not pixel-perfect measurements;
+original editable visual prototype unavailable. Published chapters/topics,
+instructor course content, account connection and full secure mock remain
+pending. No fake student records or courses introduced.
