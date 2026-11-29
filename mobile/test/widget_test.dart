@@ -9,12 +9,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('IqraVerse'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as guest'));
     await tester.pumpAndSettle();
     expect(find.text('NSCT'), findsOneWidget);
     expect(find.text('MDCAT'), findsOneWidget);
     expect(find.text('NAT-IE'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('IELTS'), 150);
     expect(find.text('IELTS'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('NSCT'), -150);
     await tester.tap(find.text('NSCT'));
     await tester.pumpAndSettle();
     expect(find.text('Your learning journey'), findsOneWidget);
@@ -22,6 +26,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Change examination'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('MDCAT'));
     await tester.tap(find.text('MDCAT'));
     await tester.pumpAndSettle();
     expect(find.text('MDCAT'), findsOneWidget);
