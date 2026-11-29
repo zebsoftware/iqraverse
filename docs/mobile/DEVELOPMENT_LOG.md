@@ -121,3 +121,33 @@ durable event retry queue, screenshot protection or server integration yet.
 No answer keys or scores are computed for mocks on mobile. The proposed
 secure-v1 policy is not evidence of official proctoring. A disconnect alone is
 not a violation. Server remains authoritative. New CI verification pending.
+
+## Milestone 06 — Expanded frontend
+Four exam local practice workspaces, in-memory practice analytics, courses
+discovery, theme controls, timed rehearsal, recovery preview. CI run
+46143165641 succeeded for 48560a4; artifact 15263185203.
+
+## Milestone 07 — Backend synchronization (2026-11-29)
+Reviewed backend revision 4393d0bd19220aedd4a65cbb25e57fea373342f6.
+- 5f8802b: opt-in native development session, secure refresh storage.
+- bd01597: NSCT server practice and analytics repository.
+- c88678f: local authentication and published exam list.
+- f2d4f4d: published topic filters, answer saving, submit and server results.
+- a87652f: debug-only welcome entry.
+- 6db2d47 / 710c10e: debug-only loopback network configuration.
+
+Backend local auth requires NODE_ENV not production, AUTH_LOCAL_HTTP=1,
+AUTH_LOCAL_NATIVE=1, loopback remote address and verified test student.
+On the backend host use port 3001; with USB Android connected, run
+adb reverse tcp:3001 tcp:3001
+flutter run --dart-define=IQRA_LOCAL_BACKEND=true
+from mobile/. No public HTTP exposure or release bypass. Sign out before
+leaving the local workspace; persistent session restore is not implemented.
+New app integration is not end-to-end verified. Standard CI APK excludes
+the opt-in workspace. Backend analytics-persistence imports fail, uuid,
+withOwner and resultDto from practice-persistence, which at inspected
+revision do not export them; backend owner must verify/fix startup.
+Public verification/recovery, secure mock, courses, production transport,
+durable attempt recovery, typed DTOs and pagination UI remain pending.
+No changes to backend or main. Azmat's separate chat was not accessible;
+the audit used committed source.
