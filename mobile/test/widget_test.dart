@@ -9,7 +9,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('IqraVerse'), findsOneWidget);
-    await tester.tap(find.text('Explore preview'));
+    await tester.tap(find.text('Continue as guest'));
     await tester.pumpAndSettle();
     expect(find.text('NSCT'), findsOneWidget);
     expect(find.text('MDCAT'), findsOneWidget);
