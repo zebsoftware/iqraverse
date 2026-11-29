@@ -19,7 +19,7 @@ class ProfileScreen extends ConsumerWidget {
       children: [
         const CircleAvatar(radius: 36, child: Icon(Icons.person_outline, size: 36)),
         const SizedBox(height: 12),
-        Text('Student preview', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+        Text('Guest student', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
         const Text('Not signed in', textAlign: TextAlign.center),
         const SizedBox(height: 24),
         ListTile(
@@ -51,7 +51,7 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 8),
-        const Text('Theme preference applies for this app session.'),
+        const Text('Choose your preferred appearance.'),
         const Divider(),
         const ListTile(
           leading: Icon(Icons.manage_accounts_outlined),
@@ -61,9 +61,9 @@ class ProfileScreen extends ConsumerWidget {
         const ListTile(
           leading: Icon(Icons.info_outline),
           title: Text('About IqraVerse'),
-          subtitle: Text('Student learning application · Development preview'),
+          subtitle: Text('Your learning companion'),
         ),
-        OutlinedButton(onPressed: onExit, child: const Text('Exit preview')),
+        OutlinedButton(onPressed: onExit, child: const Text('Sign in or create account')),
       ],
     );
   }
