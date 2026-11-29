@@ -25,6 +25,29 @@ abstract final class AppTheme {
         centerTitle: false,
       ),
       filledButtonTheme: _buttonTheme(),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        height: 76,
+        elevation: 0,
+      ),
+      textTheme: const TextTheme(
+        headlineMedium: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.8),
+        headlineSmall: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5),
+        titleLarge: TextStyle(fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontWeight: FontWeight.w600),
+        bodyMedium: TextStyle(height: 1.45),
+      ),
     );
   }
 
@@ -48,6 +71,29 @@ abstract final class AppTheme {
         centerTitle: false,
       ),
       filledButtonTheme: _buttonTheme(),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        height: 76,
+        elevation: 0,
+      ),
+      textTheme: const TextTheme(
+        headlineMedium: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.8),
+        headlineSmall: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5),
+        titleLarge: TextStyle(fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontWeight: FontWeight.w600),
+        bodyMedium: TextStyle(height: 1.45),
+      ),
     );
   }
 
@@ -56,7 +102,7 @@ abstract final class AppTheme {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
   }
