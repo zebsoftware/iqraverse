@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/auth/presentation/local_backend_screen.dart';
+import '../../core/network/local_backend_session.dart';
 import '../../features/exams/application/exam_provider.dart';
 import '../../features/exams/presentation/exam_selection_screen.dart';
 import '../../features/home/presentation/student_shell.dart';
@@ -28,11 +30,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => const AuthScreen(register: false),
+        builder: (context, state) => LocalBackendSession.enabled ? const LocalBackendScreen() : const AuthScreen(register: false),
       ),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const AuthScreen(register: true),
+        builder: (context, state) => LocalBackendSession.enabled ? const LocalBackendScreen(register: true) : const AuthScreen(register: true),
       ),
       GoRoute(
         path: '/exams',
