@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: mobile-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   android:
@@ -39,10 +39,19 @@ jobs:
         continue-on-error: true
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --debug
+      - name: Build standalone preview APK
+        run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
           name: iqraverse-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Build local backend integration APK
+        run: flutter build apk --debug --dart-define=IQRA_LOCAL_BACKEND=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqraverse-local-backend-debug-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
