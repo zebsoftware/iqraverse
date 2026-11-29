@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network/local_backend_session.dart';
+import '../../auth/presentation/local_backend_screen.dart';
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({
     super.key,
@@ -62,6 +65,11 @@ class WelcomeScreen extends StatelessWidget {
                     child: const Text('Explore preview'),
                   ),
                   const SizedBox(height: 12),
+                  if (LocalBackendSession.enabled)
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocalBackendScreen())),
+                      child: const Text('Connect local backend'),
+                    ),
                   const Text(
                     'Development preview — no account required.',
                     textAlign: TextAlign.center,
