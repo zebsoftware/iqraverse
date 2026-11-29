@@ -29,7 +29,7 @@ class MockScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Text(description),
         const SizedBox(height: 8),
-        const Text('Preview targets; published server blueprint required.'),
+        const Text('Planned examination format'),
         const SizedBox(height: 24),
         Text('Before you begin', style: theme.textTheme.titleLarge),
         const ListTile(
@@ -58,7 +58,7 @@ class MockScreen extends StatelessWidget {
         const SizedBox(height: 24),
         OutlinedButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MockPreviewScreen(exam: exam))),
-          child: const Text('Try timed interface rehearsal'),
+          child: const Text('Try a timed sample'),
         ),
         const SizedBox(height: 12),
         const FilledButton(
@@ -67,8 +67,8 @@ class MockScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Unavailable until authentication, published policy and '
-          'approved server question bank are connected.',
+          'Full mock tests are currently unavailable. '
+          'Try a timed sample in the meantime.',
         ),
       ],
     );
