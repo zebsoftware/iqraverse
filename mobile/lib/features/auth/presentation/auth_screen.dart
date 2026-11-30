@@ -31,15 +31,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('This is the offline preview APK. Install iqraverse-debug-apk from Mobile CI and connect the local backend.'),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -75,7 +66,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
 
                     const SizedBox(height: 16),
-                    const Text('Offline preview: hosted student authentication is not released yet.'),
+                    const Text('Railway cloud backend · Health check available. Student registration and login are not released yet.'),
                     OutlinedButton(onPressed: _checking ? null : _checkHostedHealth, child: const Text('Check hosted backend')),
                     if (_checking) const LinearProgressIndicator(),
                     if (_healthMessage != null) Text(_healthMessage!),
@@ -129,7 +120,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       validator: AuthValidation.password,
-                      onFieldSubmitted: (_) => _submit(),
+                      
                     ),
                     if (!register)
                       TextButton(
@@ -145,7 +136,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: _submit,
+                      onPressed: null,
                       child: Text(register ? 'Create account' : 'Sign in'),
                     ),
                   ],
