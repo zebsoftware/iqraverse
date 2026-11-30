@@ -19,6 +19,8 @@ enum RoleName {
 }
 
 model User {
+  reviewedBlueprints Blueprint[]
+  auditEvents AuditEvent[]
   practiceAttempts          Attempt[]
   attemptRequests           IdempotencyRecord[]
   ownedQuestions            Question[]          @relation("QuestionOwner")
@@ -97,6 +99,8 @@ model RolePermission {
 }
 
 model AuthSessionFamily {
+  transport String?
+  integrityEvents AttemptIntegrityEvent[]
   attempts  Attempt[]
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
@@ -178,6 +182,7 @@ model Exam {
 }
 
 model ExamVariant {
+  blueprints Blueprint[]
   assessments Assessment[]
   attempts    Attempt[]
   id          String       @id @default(uuid()) @db.Uuid
@@ -197,6 +202,7 @@ model ExamVariant {
 }
 
 model SyllabusVersion {
+  blueprints Blueprint[]
   assessments       Assessment[]
   attempts          Attempt[]
   id                String         @id @default(uuid()) @db.Uuid
@@ -214,12 +220,14 @@ model SyllabusVersion {
 
   subjects Subject[]
 
+  @@unique([id, variantId], map: "syllabus_id_variant_unique")
   @@unique([variantId, edition])
   @@index([variantId, status])
   @@map("syllabus_versions")
 }
 
 model Subject {
+  blueprintSections BlueprintSection[]
   id                String   @id @default(uuid()) @db.Uuid
   syllabusVersionId String   @map("syllabus_version_id") @db.Uuid
   code              String
@@ -231,6 +239,7 @@ model Subject {
 
   chapters Chapter[]
 
+  @@unique([id, syllabusVersionId], map: "subject_id_syllabus_unique")
   @@unique([syllabusVersionId, code])
   @@index([syllabusVersionId, sortOrder])
   @@map("subjects")
@@ -503,6 +512,8 @@ enum AttemptCompletionReason {
 }
 
 model Assessment {
+  blueprintId String? @map("blueprint_id") @db.Uuid
+  blueprint Blueprint? @relation(fields: [blueprintId, variantId, syllabusVersionId], references: [id, variantId, syllabusVersionId], onDelete: Restrict, map: "assessment_blueprint_scope")
   id                String           @id @default(uuid()) @db.Uuid
   variantId         String           @map("variant_id") @db.Uuid
   syllabusVersionId String           @map("syllabus_version_id") @db.Uuid
@@ -533,6 +544,7 @@ model AssessmentItem {
 }
 
 model Attempt {
+  integrityEvents AttemptIntegrityEvent[]
   id                 String                   @id @default(uuid()) @db.Uuid
   userId             String                   @map("user_id") @db.Uuid
   assessmentId       String                   @map("assessment_id") @db.Uuid
@@ -561,6 +573,7 @@ model Attempt {
 
   @@index([userId, variantId, syllabusVersionId, mode, startedAt])
   @@index([userId, mode, status])
+  @@unique([id, sessionFamilyId], map: "attempt_id_family_unique")
   @@index([status, deadlineAt])
   @@map("attempts")
 }
@@ -612,4 +625,68 @@ model IdempotencyRecord {
 
   @@unique([userId, operation, key])
   @@map("idempotency_records")
+}
+
+model Blueprint {
+  id String @id @default(uuid()) @db.Uuid
+  variantId String @map("variant_id") @db.Uuid
+  syllabusVersionId String @map("syllabus_version_id") @db.Uuid
+  code String
+  name String
+  version Int
+  durationSeconds Int @map("duration_seconds")
+  isFullLength Boolean @map("is_full_length")
+  retakeLimit Int? @map("retake_limit")
+  difficultyQuotas Json? @map("difficulty_quotas")
+  scoringPolicy Json @map("scoring_policy")
+  integrityPolicy Json @map("integrity_policy")
+  status String @default("draft")
+  evidenceReference String? @map("evidence_reference")
+  reviewedById String? @map("reviewed_by_id") @db.Uuid
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  variant ExamVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  syllabus SyllabusVersion @relation(fields: [syllabusVersionId, variantId], references: [id, variantId], onDelete: Restrict, map: "blueprint_syllabus_scope")
+  reviewer User? @relation(fields: [reviewedById], references: [id], onDelete: Restrict)
+  sections BlueprintSection[]
+  assessments Assessment[]
+  @@unique([variantId, code, version])
+  @@unique([id, syllabusVersionId])
+  @@unique([id, variantId, syllabusVersionId])
+  @@map("blueprints")
+}
+model BlueprintSection {
+  blueprintId String @map("blueprint_id") @db.Uuid
+  syllabusVersionId String @map("syllabus_version_id") @db.Uuid
+  subjectId String @map("subject_id") @db.Uuid
+  quota Int
+  formats Json
+  blueprint Blueprint @relation(fields: [blueprintId, syllabusVersionId], references: [id, syllabusVersionId], onDelete: Restrict, map: "section_blueprint_scope")
+  subject Subject @relation(fields: [subjectId, syllabusVersionId], references: [id, syllabusVersionId], onDelete: Restrict, map: "section_subject_scope")
+  @@id([blueprintId, subjectId])
+  @@map("blueprint_sections")
+}
+model AttemptIntegrityEvent {
+  attemptId String @map("attempt_id") @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  sessionFamilyId String @map("session_family_id") @db.Uuid
+  type String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  attempt Attempt @relation(fields: [attemptId, sessionFamilyId], references: [id, sessionFamilyId], onDelete: Restrict, map: "event_attempt_family_scope")
+  sessionFamily AuthSessionFamily @relation(fields: [sessionFamilyId], references: [id], onDelete: Restrict)
+  @@id([attemptId, eventId])
+  @@map("attempt_integrity_events")
+}
+model AuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  action String
+  targetType String @map("target_type")
+  targetId String @map("target_id") @db.Uuid
+  evidenceReference String? @map("evidence_reference")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([targetType, targetId, createdAt], map: "audit_events_target_idx")
+  @@map("audit_events")
 }
