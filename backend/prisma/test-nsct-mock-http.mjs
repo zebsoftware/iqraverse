@@ -6,16 +6,16 @@ import { readFileSync } from 'node:fs';
 
 // This script is intentionally limited to the dedicated local test student.
 const email = process.argv[2];
-const password = process.env.IQRAVERSE_TEST_PASSWORD;
+const password = process.env.IQRAVERSE_DEMO_PASSWORD;
 const port = Number(process.env.PORT || 3001);
 const database = new URL(process.env.DATABASE_URL || 'http://invalid');
 assert.ok(process.env.NODE_ENV !== 'production' &&
   process.env.AUTH_LOCAL_HTTP === '1' && process.env.AUTH_LOCAL_NATIVE === '1',
   'Enable local authentication flags first.');
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) &&
-  database.pathname === '/iqraverse_db', 'Local development database required.');
-assert.ok(email === 'student@example.com' && password && process.argv[3] === '--confirm-local',
-  'Usage: node prisma/test-nsct-mock-http.mjs student@example.com --confirm-local (password in environment)');
+  database.pathname === '/iqraverse_demo' && process.env.IQRAVERSE_DEMO === '1', 'Local development database required.');
+assert.ok(email === 'student@example.invalid' && password && process.argv[3] === '--confirm-local',
+  'Usage: node prisma/test-nsct-mock-http.mjs student@example.invalid --confirm-local (password in environment)');
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, 'Invalid port');
 const base = `http://127.0.0.1:${port}/api/v1`;
 const nativeHeaders = { 'X-IqraVerse-Client': 'native' };
@@ -153,7 +153,7 @@ try {
   assert.ok(variant, 'Publish NSCT practice first');
   const subjects = await api(`/exams/variants/${variant.id}/subjects`, 200);
   const blueprints = await api(`/exams/variants/${variant.id}/blueprints`, 200);
-  const blueprint = blueprints.find(row => row.name === 'NSCT full mock (proposed platform policy)' && row.version === 1);
+  const blueprint = blueprints.find(row => row.name === 'NSCT full mock (DEMO — proposed platform policy)' && row.version === 1);
   assert.ok(blueprint, 'Activate the local mock blueprint first');
   assert.equal(blueprint.durationSeconds, 7200);
   assert.equal(blueprint.isFullLength, true);

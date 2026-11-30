@@ -4,6 +4,7 @@ import {createHash,randomUUID,randomInt} from 'node:crypto';
 import {assembleMock,subjectResults,NSCT_QUOTAS,NSCT_DURATION_SECONDS} from './nsct-mock-production-core.mjs';
 import {mockTransition} from './mock-transition.mjs';
 import {publicItem,gradePractice} from './practice-core.mjs';
+import {assertDemo} from '../security/demo-mode.mjs';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail=(code,message=code)=>{throw Object.assign(Error(message),{code});};
 const check=(v,code)=>{if(!v)fail(code);};
@@ -53,6 +54,7 @@ async function expireExisting(tx,actor,now){
  return a;
 }
 export function createMock(db,auth,body,key){
+ assertDemo();
  check(body&&Object.keys(body).length===1&&uuid(body.blueprintId)&&typeof key==='string'&&key.trim()&&key.length<=128,'VALIDATION_ERROR');
  const blueprintId=body.blueprintId.toLowerCase(),requestHash=createHash('sha256').update(blueprintId).digest('hex');
  return withActor(db,auth,async(tx,actor,now)=>{
@@ -72,7 +74,7 @@ export function createMock(db,auth,body,key){
     const count=await tx.attempt.count({where:{userId:actor.userId,mode:'mock',assessment:{blueprintId:b.id}}});
     check(count<b.retakeLimit,'RETAKE_LIMIT');
   }
-  const rows=await tx.questionVersion.findMany({where:{status:'approved',isCurrent:true,format:'single_select',source:{code:{not:{startsWith:'NSCT_ORIGINAL_FIXTURE'}},rightsStatus:'authorized',reviewedAt:{not:null},reviewedById:{not:null},rightsEvidence:{not:null}},question:{scope:'platform',topic:{chapter:{subject:{syllabusVersionId:b.syllabusVersionId}}}},stagingRecords:{some:{reviewStatus:'approved',parserOutcome:'valid',batch:{status:'completed',parserVersion:'private-reviewed-v1'}}}},include:{source:true,question:{include:{topic:{include:{chapter:{include:{subject:true}}}}}},reviews:{orderBy:[{createdAt:'desc'},{id:'desc'}],take:1},stagingRecords:{where:{reviewStatus:'approved',parserOutcome:'valid',batch:{status:'completed',parserVersion:'private-reviewed-v1'}},include:{batch:true}}}});
+  const rows=await tx.questionVersion.findMany({where:{status:'approved',isCurrent:true,format:'single_select',source:{code:'NSCT_DEMO_FIXTURE',rightsStatus:'authorized',reviewedAt:{not:null},reviewedById:{not:null},rightsEvidence:{not:null}},question:{scope:'platform',topic:{chapter:{subject:{syllabusVersionId:b.syllabusVersionId}}}},stagingRecords:{some:{reviewStatus:'approved',parserOutcome:'valid',batch:{status:'completed',parserVersion:'demo-fixture-v1'}}}},include:{source:true,question:{include:{topic:{include:{chapter:{include:{subject:true}}}}}},reviews:{orderBy:[{createdAt:'desc'},{id:'desc'}],take:1},stagingRecords:{where:{reviewStatus:'approved',parserOutcome:'valid',batch:{status:'completed',parserVersion:'demo-fixture-v1'}},include:{batch:true}}}});
   const candidates=rows.map(r=>({...r,topicId:r.question.topicId,subjectCode:r.question.topic.chapter.subject.code,variantId:b.variantId,syllabusVersionId:b.syllabusVersionId,scope:r.question.scope,rightsStatus:r.source.rightsStatus,rightsReviewed:Boolean(r.source.reviewedAt&&r.source.reviewedById&&r.source.rightsEvidence?.trim()),contentReviewed:r.reviews[0]?.decision==='approve'&&r.stagingRecords.some(st=>st.batch.sourceId===r.sourceId&&st.batch.inputChecksum===r.source.checksum&&st.topicId===r.question.topicId&&st.fingerprint===r.fingerprint)}));
   const items=assembleMock(candidates,{published:true,variantId:b.variantId,syllabusVersionId:b.syllabusVersionId},randomInt);
   const byCode=new Map(b.sections.map(x=>[x.subject.code,x.subject]));

@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { PrismaService } from './prisma/prisma.service.js';
 import { randomUUID } from 'node:crypto';
+import { assertDemo } from './security/demo-mode.mjs';
 import { localPort, errorBody } from './security/security-core.mjs';
 import { ApiErrorFilter, installLocalSecurity, installJsonParser } from './security/local-security.js';
 
@@ -24,10 +25,14 @@ function railwayPort(env) {
 }
 
 async function bootstrap() {
-  const production = process.env.NODE_ENV === 'production';
+  // This temporary branch must not run in production or against another database.
+  assertDemo();
+  const production = false;
   const port = production ? railwayPort(process.env) : localPort();
   const app = await NestFactory.create(AppModule, { bodyParser: false, abortOnError: false,
     ...(production ? { logger: false } : {}) });
+  const demoDb = await app.get(PrismaService).$queryRaw`SELECT current_database() AS name`;
+  if(demoDb[0]?.name!=='iqraverse_demo')throw Error('Wrong database');
   app.setGlobalPrefix('api/v1');
   app.enableShutdownHooks();
 
