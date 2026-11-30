@@ -25,17 +25,16 @@ class _StudentShellState extends ConsumerState<StudentShell> {
   int _index = 0;
   static const _titles = ['Home', 'Test', 'Practice', 'Courses', 'Profile'];
 
-  final _tabHistory = <int>[];
   DateTime? _lastBack;
 
   void _open(int index) {
     if (index == _index) return;
-    setState(() { _tabHistory.add(_index); _index = index; _lastBack = null; });
+    setState(() { _index = index; _lastBack = null; });
   }
 
   void _back() {
-    if (_tabHistory.isNotEmpty || _index != 0) {
-      setState(() { _index = _tabHistory.isEmpty ? 0 : _tabHistory.removeLast(); _lastBack = null; });
+    if (_index != 0) {
+      setState(() { _index = 0; _lastBack = null; });
       return;
     }
     final now = DateTime.now();
