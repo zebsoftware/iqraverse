@@ -8,11 +8,11 @@ import 'api_client.dart';
 /// Android physical devices use adb reverse tcp:3001 tcp:3001.
 class LocalBackendSession {
   LocalBackendSession()
-    : client = createApiClient('http://127.0.0.1:3001/api/v1/');
+    : client = createApiClient(staging ? 'https://radiant-harmony-staging.up.railway.app/api/v1/' : 'http://127.0.0.1:3001/api/v1/');
 
-  static const enabled = kDebugMode &&
-      bool.fromEnvironment('IQRA_LOCAL_BACKEND');
-  static const _key = 'iqraverse.local.refresh';
+  static const staging = kDebugMode && bool.fromEnvironment('IQRA_STAGING_BACKEND');
+  static const enabled = staging || (kDebugMode && bool.fromEnvironment('IQRA_LOCAL_BACKEND'));
+  static const _key = staging ? 'iqraverse.staging.refresh' : 'iqraverse.local.refresh';
   final Dio client;
   final _storage = const FlutterSecureStorage();
   Map<String, dynamic>? user;
@@ -30,11 +30,21 @@ class LocalBackendSession {
 
   Future<void> register(String email, String password, String name) async {
     _check();
-    await client.post<dynamic>('auth/register', data: {
+    await client.post<dynamic>('auth/register', options: _native, data: {
       'email': email.trim(),
       'password': password,
       'displayName': name.trim(),
     });
+  }
+
+  Future<void> verifyEmail(String token) async {
+    _check();
+    await client.post<dynamic>('auth/verify-email', options: _native, data: {'token': token.trim()});
+  }
+
+  Future<void> resendVerification(String email) async {
+    _check();
+    await client.post<dynamic>('auth/resend-verification', options: _native, data: {'email': email.trim()});
   }
 
   Future<void> login(String email, String password) async {
@@ -117,6 +127,7 @@ class LocalBackendSession {
   static String safeError(Object error) {
     if (error is DioException) {
       if (error.response == null) {
+        if (staging) return 'Cannot reach Railway staging. Check internet connectivity and server status.';
         return 'Cannot reach the local backend. Start the server on port 3001, connect your Android device by USB, and run adb reverse tcp:3001 tcp:3001.';
       }
       final body = error.response?.data;
@@ -128,11 +139,12 @@ class LocalBackendSession {
         'VALIDATION_ERROR' => 'Check your email, display name and password (at least 8 characters).',
         'RATE_LIMITED' => 'Too many requests. Try again later.',
         'INTERNAL_ERROR' => 'The backend encountered an error. Ask the backend developer to check the server and database.',
-        'TRANSPORT_DENIED' => 'Local native authentication is disabled. Enable AUTH_LOCAL_HTTP=1 and AUTH_LOCAL_NATIVE=1 in the development backend and restart it.',
+        'TRANSPORT_DENIED' => 'The server rejected this authentication transport.',
+        'SERVICE_UNAVAILABLE' => 'Service temporarily unavailable. If registering, try resending verification before trying again.',
         'INSUFFICIENT_QUESTION_BANK' => 'Not enough approved questions for these filters.',
         'ACTIVE_SECURE_MOCK' => 'Finish the active secure mock first.',
         'UNAUTHENTICATED' || 'INVALID_SESSION' => 'Session expired. Sign in again.',
-        _ => 'Request failed. Check the local backend and try again.',
+        _ => 'Request failed. Check the connected backend and try again.',
       };
     }
     return 'Unable to complete the request. Check the session and server.';
