@@ -8,11 +8,16 @@ import 'api_client.dart';
 /// Android physical devices use adb reverse tcp:3001 tcp:3001.
 class LocalBackendSession {
   LocalBackendSession()
-    : client = createApiClient(staging ? 'https://radiant-harmony-staging.up.railway.app/api/v1/' : 'http://127.0.0.1:3001/api/v1/');
+    : client = createApiClient(production ? 'https://iqraverse-production-c4667bc0.up.railway.app/api/v1/' : staging ? 'https://radiant-harmony-staging.up.railway.app/api/v1/' : 'http://127.0.0.1:3001/api/v1/') {
+    if (hosted) client.options.headers['X-IqraVerse-Client'] = 'native';
+    client.options.followRedirects = false;
+  }
 
   static const staging = kDebugMode && bool.fromEnvironment('IQRA_STAGING_BACKEND');
-  static const enabled = staging || (kDebugMode && bool.fromEnvironment('IQRA_LOCAL_BACKEND'));
-  static const _key = staging ? 'iqraverse.staging.refresh' : 'iqraverse.local.refresh';
+  static const production = bool.fromEnvironment('IQRA_PRODUCTION_BACKEND');
+  static const hosted = production || staging;
+  static const enabled = production || staging || (kDebugMode && bool.fromEnvironment('IQRA_LOCAL_BACKEND'));
+  static const _key = production ? 'iqraverse.production.refresh' : staging ? 'iqraverse.staging.refresh' : 'iqraverse.local.refresh';
   final Dio client;
   final _storage = const FlutterSecureStorage();
   Map<String, dynamic>? user;
@@ -45,6 +50,16 @@ class LocalBackendSession {
   Future<void> resendVerification(String email) async {
     _check();
     await client.post<dynamic>('auth/resend-verification', options: _native, data: {'email': email.trim()});
+  }
+
+  Future<void> requestPasswordReset(String email) async {
+    _check();
+    await client.post<dynamic>('auth/forgot-password', options: _native, data: {'email': email.trim()});
+  }
+
+  Future<void> resetPassword(String token, String password) async {
+    _check();
+    await client.post<dynamic>('auth/reset-password', options: _native, data: {'token': token.trim(), 'password': password});
   }
 
   Future<void> login(String email, String password) async {
@@ -127,18 +142,19 @@ class LocalBackendSession {
   static String safeError(Object error) {
     if (error is DioException) {
       if (error.response == null) {
-        if (staging) return 'Cannot reach Railway staging. Check internet connectivity and server status.';
+        if (hosted) return 'Cannot connect. Check your internet connection and try again.';
         return 'Cannot reach the local backend. Start the server on port 3001, connect your Android device by USB, and run adb reverse tcp:3001 tcp:3001.';
       }
       final body = error.response?.data;
       final code = body is Map ? body['code'] : null;
+      if (hosted && error.response?.statusCode == 403) return 'This service is not available yet. Please try again later.';
       return switch (code) {
         'EMAIL_NOT_VERIFIED' => 'Verify your email before signing in.',
         'INVALID_CREDENTIALS' => 'Invalid email or password.',
-        'ACCOUNT_CONFLICT' || 'EMAIL_ALREADY_EXISTS' || 'CONFLICT' => 'An account may already exist. Try signing in or ask the backend developer to check the test account.',
+        'ACCOUNT_CONFLICT' || 'EMAIL_ALREADY_EXISTS' || 'CONFLICT' => 'An account may already exist. Try signing in or resending verification.',
         'VALIDATION_ERROR' => 'Check your email, display name and password (at least 8 characters).',
         'RATE_LIMITED' => 'Too many requests. Try again later.',
-        'INTERNAL_ERROR' => 'The backend encountered an error. Ask the backend developer to check the server and database.',
+        'INTERNAL_ERROR' => 'Something went wrong. Please try again later.',
         'TRANSPORT_DENIED' => 'The server rejected this authentication transport.',
         'SERVICE_UNAVAILABLE' => 'Service temporarily unavailable. If registering, try resending verification before trying again.',
         'INSUFFICIENT_QUESTION_BANK' => 'Not enough approved questions for these filters.',
