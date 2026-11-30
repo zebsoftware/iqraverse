@@ -8,3 +8,9 @@
 .learningTopics{max-height:36rem;overflow:auto;overscroll-behavior:contain;padding-right:.25rem}
 .learningLesson{border-top:1px solid rgba(150,170,180,.25);padding-top:1.25rem;margin-top:.75rem;min-width:0}
 .learningBody{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;margin:1rem 0}
+
+/* Secure mock: presentation only. Server owns deadlines, grading and integrity. */
+.mockLocked .top,.mockLocked .releaseBar,.mockLocked footer,.mockLocked .shell>aside,.mockLocked .workspace>.heading{display:none}
+.mockLocked .shell{display:block;min-height:100vh}.mockLocked .workspace{max-width:1200px;margin:auto;padding:clamp(16px,3vw,40px)}
+.mockClock{font-size:clamp(1.5rem,4vw,2.6rem);font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent);white-space:nowrap}
+.mockWarning{border:1px solid var(--accent);border-radius:9px;padding:12px;overflow-wrap:anywhere}.mockConsent{display:flex;gap:10px;align-items:center}.mockConsent input{width:auto;flex:none}.mockSecure .questionNav{max-height:18rem;overflow:auto}
