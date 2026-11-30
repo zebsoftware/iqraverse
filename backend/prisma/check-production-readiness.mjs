@@ -6,7 +6,7 @@ function eligible(row) {
   return row.status==='approved' && row.is_current===true &&
     row.format==='single_select' && row.scope==='platform' &&
     row.rights_status==='authorized' && Boolean(row.reviewed_at && row.reviewed_by_id && row.rights_evidence?.trim()) &&
-    row.has_approval===true && ['easy','medium','hard'].includes(row.difficulty) &&
+    row.has_approval===true && row.private_release===true && ['easy','medium','hard'].includes(row.difficulty) &&
     typeof row.prompt==='string' && Boolean(row.prompt.trim()) &&
     typeof row.explanation==='string' && Boolean(row.explanation.trim()) &&
     Number(row.marks)===1 && Array.isArray(o) && o.length===4 &&
@@ -23,10 +23,11 @@ function coverage(rows) {
   });
 }
 function selfTest(){
-  const row={subject_code:'OS',question_id:'q1',status:'approved',is_current:true,format:'single_select',scope:'platform',rights_status:'authorized',reviewed_at:1,reviewed_by_id:'r',rights_evidence:'record',has_approval:true,difficulty:'easy',prompt:'Question',explanation:'Explanation',marks:1,options_json:[{id:'a',label:'1'},{id:'b',label:'2'},{id:'c',label:'3'},{id:'d',label:'4'}],answer_key_json:{optionId:'a'}};
+  const row={subject_code:'OS',question_id:'q1',status:'approved',is_current:true,format:'single_select',scope:'platform',rights_status:'authorized',reviewed_at:1,reviewed_by_id:'r',rights_evidence:'record',has_approval:true,private_release:true,difficulty:'easy',prompt:'Question',explanation:'Explanation',marks:1,options_json:[{id:'a',label:'1'},{id:'b',label:'2'},{id:'c',label:'3'},{id:'d',label:'4'}],answer_key_json:{optionId:'a'}};
   assert.equal(Object.values(quotas).reduce((a,b)=>a+b,0),100);
   assert.equal(eligible(row),true);
   assert.equal(eligible({...row,has_approval:false}),false);
+  assert.equal(eligible({...row,private_release:false}),false);
   assert.equal(eligible({...row,rights_status:'pending'}),false);
   assert.equal(eligible({...row,answer_key_json:{optionId:'x'}}),false);
   assert.equal(coverage([row,row,{...row,question_id:'q2',is_current:false}]).find(x=>x.subject==='OS').eligible,1);
@@ -48,13 +49,13 @@ async function run(){
     let subjects=[],rows=[];
     if(selected){
       subjects=(await client.query("SELECT s.code,s.weightage,COUNT(t.id)::int AS topics FROM subjects s LEFT JOIN chapters c ON c.subject_id=s.id LEFT JOIN topics t ON t.chapter_id=c.id WHERE s.syllabus_version_id=$1 GROUP BY s.id,s.code,s.weightage ORDER BY s.code",[selected.id])).rows;
-      rows=(await client.query("SELECT q.id AS question_id,s.code AS subject_code,q.scope::text,qv.status::text,qv.is_current,qv.format::text,qv.difficulty::text,qv.prompt,qv.options_json,qv.answer_key_json,qv.explanation,qv.marks,src.rights_status::text,src.reviewed_at,src.reviewed_by_id,src.rights_evidence,EXISTS(SELECT 1 FROM moderation_reviews m WHERE m.question_version_id=qv.id AND m.decision='approve') AS has_approval FROM question_versions qv JOIN questions q ON q.id=qv.question_id JOIN topics t ON t.id=q.topic_id JOIN chapters c ON c.id=t.chapter_id JOIN subjects s ON s.id=c.subject_id JOIN sources src ON src.id=qv.source_id WHERE s.syllabus_version_id=$1 AND qv.is_current=true AND qv.status='approved'",[selected.id])).rows;
+      rows=(await client.query("SELECT q.id AS question_id,s.code AS subject_code,q.scope::text,qv.status::text,qv.is_current,qv.format::text,qv.difficulty::text,qv.prompt,qv.options_json,qv.answer_key_json,qv.explanation,qv.marks,src.rights_status::text,src.reviewed_at,src.reviewed_by_id,src.rights_evidence,(SELECT m.decision::text FROM moderation_reviews m WHERE m.question_version_id=qv.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1)='approve' AS has_approval, (src.code NOT LIKE 'NSCT_ORIGINAL_FIXTURE%' AND EXISTS(SELECT 1 FROM import_staging_records st JOIN import_batches b ON b.id=st.batch_id WHERE st.question_version_id=qv.id AND st.review_status='approved' AND st.parser_outcome='valid' AND b.status='completed' AND b.source_id=src.id AND b.parser_version='private-reviewed-v1' AND b.input_checksum=src.checksum)) AS private_release FROM question_versions qv JOIN questions q ON q.id=qv.question_id JOIN topics t ON t.id=q.topic_id JOIN chapters c ON c.id=t.chapter_id JOIN subjects s ON s.id=c.subject_id JOIN sources src ON src.id=qv.source_id WHERE s.syllabus_version_id=$1 AND qv.is_current=true AND qv.status='approved'",[selected.id])).rows;
     }
     const bySubject=coverage(rows);
     const topicCount=subjects.reduce((n,s)=>n+s.topics,0);
     const weightsMatch=subjects.length===10 && subjects.every(s=>Number(s.weightage)===quotas[s.code]);
     const published=Boolean(selected?.status==='published' && selected.exam_active && selected.variant_active);
-    const result={mode:'read-only',rolesReady:roles.length===3,migrationFailures,syllabus:selected?{edition:selected.edition,status:selected.status,publishedAndActive:published}:null,subjectCount:subjects.length,topicCount,weightsMatch,coverage:bySubject,totalEligible:bySubject.reduce((n,x)=>n+x.eligible,0),mockQuotaCoverage:bySubject.every(x=>x.shortage===0),presentAssessmentTables:tables.sort(),note:'Coverage is structural only; human content/rights review, approved blueprint, security and live API tests remain mandatory.'};
+    const result={mode:'read-only',rolesReady:roles.length===3,migrationFailures,syllabus:selected?{edition:selected.edition,status:selected.status,publishedAndActive:published}:null,subjectCount:subjects.length,topicCount,weightsMatch,coverage:bySubject,totalEligible:bySubject.reduce((n,x)=>n+x.eligible,0),mockQuotaCoverage:bySubject.every(x=>x.shortage===0),presentAssessmentTables:tables.sort(),note:'Coverage counts only private-reviewed-v1 releases, not public development fixtures; structural checks cannot independently establish human approval or rights; human content/rights review, approved blueprint, security and live API tests remain mandatory.'};
     console.log(JSON.stringify(result,null,2));
     await client.query('COMMIT');
   } finally {await client.end();}
