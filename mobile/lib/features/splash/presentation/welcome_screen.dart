@@ -51,8 +51,9 @@ class WelcomeScreen extends StatelessWidget {
                   FilledButton(onPressed: onRegister, child: const Text('Get started')),
                   const SizedBox(height: 12),
                   OutlinedButton(onPressed: onLogin, child: const Text('Sign in')),
-                  TextButton(onPressed: onContinue, child: const Text('Continue as guest')),
-                  if (LocalBackendSession.enabled)
+                  if (!LocalBackendSession.production)
+                    TextButton(onPressed: onContinue, child: const Text('Continue as guest')),
+                  if (LocalBackendSession.enabled && !LocalBackendSession.production && !LocalBackendSession.staging)
                     TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocalBackendScreen())), child: const Text('Local backend')),
                 ],
               ),
