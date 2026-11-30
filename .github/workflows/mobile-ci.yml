@@ -55,3 +55,11 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Build Railway staging authentication APK
+        run: flutter build apk --debug --dart-define=IQRA_STAGING_BACKEND=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqraverse-staging-auth-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
