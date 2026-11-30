@@ -7,6 +7,8 @@ import {randomUUID,createHash} from 'node:crypto';
 import * as argon2 from 'argon2';
 import {requestReset,consumeReset} from '../src/auth/password-recovery.mjs';
 import {takeAuthBudget} from '../src/auth/production-rate.mjs';
+import {publishCatalog} from './publish-nsct-catalog.mjs';
+import {issueVerification,consumeVerification} from '../src/auth/production-verification.mjs';
 import {listLessons} from '../src/learning/learning-persistence.mjs';
 const u=new URL(process.env.DATABASE_URL||'http://invalid');
 assert.ok(process.env.CI==='true'&&['127.0.0.1','localhost'].includes(u.hostname)&&u.pathname==='/iqraverse_ci'&&!u.search,'CI-only isolated database required');
@@ -33,5 +35,21 @@ try{
  await assert.rejects(listLessons(db,{user:{id:user.id},familyId:family.id},randomUUID()),{code:'UNAUTHENTICATED'});
  const budget=await Promise.all(Array.from({length:5},()=>takeAuthBudget(db,'forgot-password',email,'a'.repeat(64))));
  assert.equal(budget.filter(Boolean).length,2);
+ // Real DB publication test with synthetic CI-only administrator, not a production review.
+ const admin=await db.user.create({data:{email:'ci-admin-'+randomUUID()+'@example.invalid',passwordHash:await argon2.hash(randomUUID()),emailVerifiedAt:new Date(),profile:{create:{displayName:'CI admin only'}},roles:{create:{role:{connect:{name:'admin'}}}}}});
+ const approval={email:admin.email,evidence:'Synthetic CI-only review record; not real approval'};
+ assert.equal((await db.$transaction(tx=>publishCatalog(tx,{...approval,apply:false}))).databaseChanged,false);
+ assert.equal((await db.$transaction(tx=>publishCatalog(tx,{...approval,apply:true}))).published,true);
+ assert.equal((await db.$transaction(tx=>publishCatalog(tx,{...approval,apply:true}))).alreadyPublished,true);
+ const unverified=await db.user.create({data:{email:'ci-'+randomUUID()+'@example.invalid',passwordHash:await argon2.hash(randomUUID()),profile:{create:{displayName:'CI OTP'}},roles:{create:{role:{connect:{name:'student'}}}}}});
+ const otpConfig={otpSecret:'e'.repeat(64)};let code;
+ await issueVerification(db,unverified.email,otpConfig,async(email,c)=>{code=c;});
+ assert.match(code,/^\d{6}$/);
+ const wrong=code==='000000'?'000001':'000000';
+ for(let i=0;i<5;i++)assert.equal(await consumeVerification(db,unverified.email,wrong,otpConfig),false);
+ assert.equal(await consumeVerification(db,unverified.email,code,otpConfig),false);
+ const otp=await db.verificationToken.findFirst({where:{userId:unverified.id}});
+ assert.equal(otp.failedAttempts,5);assert.ok(otp.usedAt);assert.notEqual(otp.tokenHash,code);
+ console.log('PASS PostgreSQL: independent catalog publication and persistent OTP attempt limit');
  console.log('PASS PostgreSQL: migrations, curriculum, hashed reset token, concurrent single use, password replacement, session revocation, expiry, revoked study access and durable rate budget');
 }finally{await db.$disconnect();}

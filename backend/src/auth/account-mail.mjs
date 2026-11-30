@@ -10,6 +10,7 @@ export function mailFailure(status){
 }
 export async function sendAccountMail(email,token,config,purpose,send=fetch,requestId=randomUUID()){
  if(!['verification','password-reset'].includes(purpose)||!(purpose==='verification'?/^\d{6}$/:/^[a-f0-9]{64}$/).test(token))throw Error('Invalid mail request');
+ if(config.mailTestRecipient&&email.toLowerCase()!==config.mailTestRecipient)throw Error('Test sender recipient restricted');
  const verification=purpose==='verification';
  const subject=verification?'Verify your IqraVerse email':'Reset your IqraVerse password';
  const instructions=verification?'Enter this six-digit code in IqraVerse within 10 minutes.':'Enter this one-time reset token in IqraVerse within 30 minutes.';

@@ -45,6 +45,7 @@ export class ProductionStudentAuthController {
   }
   if(!body)throw err(400,'VALIDATION_ERROR','Invalid request');
   if(body.email&&!teamEmailAllowed(body.email))throw err(403,'FORBIDDEN','Account not enabled');
+  if(cfg.mailTestRecipient&&body.email&&body.email!==cfg.mailTestRecipient&&operation==='register')throw err(503,'SERVICE_UNAVAILABLE','Registration email unavailable');
   return {body,cfg,kind};
  }
  async register(req){

@@ -26,14 +26,14 @@ async function execute(tx,apply,evidence,operatorEmail){
     check(blueprint.status==='published'&&blueprint.syllabusVersionId===syllabus.id&&blueprint.durationSeconds===NSCT_DURATION_SECONDS&&blueprint.isFullLength&&blueprint.retakeLimit===null&&blueprint.difficultyQuotas===null&&blueprint.evidenceReference===evidence&&blueprint.reviewedById===operator.id&&blueprint.scoringPolicy.correct===1&&blueprint.scoringPolicy.incorrect===0&&blueprint.scoringPolicy.unanswered===0&&blueprint.integrityPolicy.required===true&&blueprint.integrityPolicy.version===policy.version&&blueprint.integrityPolicy.violationLimit===3&&blueprint.integrityPolicy.graceSeconds===3&&blueprint.sections.length===10&&blueprint.sections.every(x=>subjects.some(s=>s.id===x.subjectId&&NSCT_QUOTAS[s.code]===x.quota)&&Array.isArray(x.formats)&&x.formats.length===1&&x.formats[0]==='single_select')&&syllabus.status==='published'&&syllabus.variant.isActive,'Existing blueprint differs; do not overwrite');
     return {alreadyPublished:true,blueprintId:blueprint.id,databaseChanged:false};
   }
-  check(syllabus.status==='draft','Unexpected published syllabus without blueprint; inspect manually');
+  check(syllabus.status==='draft'||(syllabus.status==='published'&&syllabus.variant.isActive),'Inconsistent syllabus status');
   check(await tx.blueprint.count({where:{variantId:syllabus.variantId,code:'NSCT_FULL',status:'published'}})===0,'Another blueprint is published');
   if(!apply)return {ready:true,selectedCount:100,subjects:10,proposedDurationSeconds:NSCT_DURATION_SECONDS,databaseChanged:false};
   const now=new Date(),id=randomUUID();
   // Use scalar FKs explicitly; section records are inserted before changing status.
   await tx.blueprint.create({data:{id,variantId:syllabus.variantId,syllabusVersionId:syllabus.id,code:'NSCT_FULL',name:'NSCT Full Mock',version:1,durationSeconds:NSCT_DURATION_SECONDS,isFullLength:true,scoringPolicy:scoring,integrityPolicy:policy,status:'draft',evidenceReference:evidence,reviewedById:operator.id,reviewedAt:now}});
   await tx.blueprintSection.createMany({data:subjects.map(s=>({blueprintId:id,syllabusVersionId:syllabus.id,subjectId:s.id,quota:NSCT_QUOTAS[s.code],formats:['single_select']}))});
-  await tx.syllabusVersion.update({where:{id:syllabus.id},data:{status:'published',publishedAt:now}});
+  if(syllabus.status==='draft')await tx.syllabusVersion.update({where:{id:syllabus.id},data:{status:'published',publishedAt:now}});
   await tx.examVariant.update({where:{id:syllabus.variantId},data:{isActive:true}});
   await tx.exam.update({where:{id:syllabus.variant.examId},data:{isActive:true}});
   await tx.blueprint.update({where:{id},data:{status:'published',publishedAt:now}});

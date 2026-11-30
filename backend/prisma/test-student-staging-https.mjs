@@ -30,10 +30,10 @@ if(process.argv.includes('--register')){
  await req('/auth/login',401,'POST',{email,password});
  console.log('PASS HTTPS registration, native transport restrictions and unverified login rejection. Check the private mailbox; then run --verify.');
 }else if(process.argv.includes('--verify')){
- const token=process.env.STUDENT_TEST_VERIFICATION_TOKEN;
- assert.match(token||'',/^[a-f0-9]{64}$/,'Set token privately from actual email');
- await req('/auth/verify-email',200,'POST',{token});
- await req('/auth/verify-email',400,'POST',{token});
+ const code=process.env.STUDENT_TEST_VERIFICATION_CODE;
+ assert.match(code||'',/^\d{6}$/,'Set code privately from actual email');
+ await req('/auth/verify-email',200,'POST',{email,code});
+ await req('/auth/verify-email',400,'POST',{email,code});
  const s=await login();valid(s);
  assert.equal((await req('/me',200,'GET',undefined,s.accessToken)).email,email);
  const rotated=await req('/auth/refresh',200,'POST',{refreshToken:s.refreshToken});valid(rotated);assert.notEqual(rotated.refreshToken,s.refreshToken);
