@@ -39,11 +39,11 @@ jobs:
         continue-on-error: true
       - run: flutter analyze
       - run: flutter test
-      - name: Build standalone preview APK
+      - name: Build hosted health and offline preview APK
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: iqraverse-preview-no-auth-apk
+          name: iqraverse-hosted-health-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -51,7 +51,7 @@ jobs:
         run: flutter build apk --debug --dart-define=IQRA_LOCAL_BACKEND=true
       - uses: actions/upload-artifact@v4
         with:
-          name: iqraverse-debug-apk
+          name: iqraverse-local-dev-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
