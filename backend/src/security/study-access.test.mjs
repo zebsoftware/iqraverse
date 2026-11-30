@@ -49,6 +49,6 @@ test('self-review and missing rights evidence fail closed',async()=>{
  assert.deepEqual(await listLessons(fake({lesson:noRights}).db,auth,id),[]);
 });
 test('invalid IDs and unpublished/missing topics are rejected',async()=>{
- await assert.rejects(getLesson(fake().db,auth,'bad'),{code:'VALIDATION_ERROR'});
+ assert.throws(()=>getLesson(fake().db,auth,'bad'),{code:'VALIDATION_ERROR'});
  await assert.rejects(listLessons(fake({topic:false}).db,auth,id),{code:'NOT_FOUND'});
 });
