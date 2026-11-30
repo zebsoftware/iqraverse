@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/network/api_client.dart';
 
 import '../domain/auth_validation.dart';
 
@@ -14,6 +15,21 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
+  bool _checking = false;
+  String? _healthMessage;
+  Future<void> _checkHostedHealth() async {
+    setState(() { _checking = true; _healthMessage = null; });
+    final client = createApiClient(const String.fromEnvironment('IQRA_HOSTED_API', defaultValue: 'https://iqraverse-production-c4667bc0.up.railway.app/api/v1/'));
+    try {
+      final response = await client.get<Map<String, dynamic>>('health');
+      if (mounted) setState(() => _healthMessage = response.data?['status'] == 'ok' ? 'Railway backend and database reachable. Student APIs are not released yet.' : 'Unexpected health response.');
+    } catch (_) {
+      if (mounted) setState(() => _healthMessage = 'Hosted backend is currently unreachable. Offline preview remains available.');
+    } finally {
+      client.close();
+      if (mounted) setState(() => _checking = false);
+    }
+  }
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -59,7 +75,10 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
 
                     const SizedBox(height: 16),
-                    const Text('Offline preview: account requests are disabled. Use the backend-enabled APK from GitHub Actions for real registration and login.'),
+                    const Text('Offline preview: hosted student authentication is not released yet.'),
+                    OutlinedButton(onPressed: _checking ? null : _checkHostedHealth, child: const Text('Check hosted backend')),
+                    if (_checking) const LinearProgressIndicator(),
+                    if (_healthMessage != null) Text(_healthMessage!),
                     const SizedBox(height: 24),
                     if (register) ...[
                       TextFormField(
