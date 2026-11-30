@@ -66,17 +66,51 @@ class _MockPreviewScreenState extends State<MockPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     if (_submitted) {
+      final correct = _answers.entries.where((entry) => _questions[entry.key].correctIndex == entry.value).length;
+      final subjects = examSubjects(widget.exam);
+      final theme = Theme.of(context);
       return Scaffold(
-        appBar: AppBar(title: const Text('Session complete')),
+        appBar: AppBar(title: const Text('Sample test results')),
         body: SafeArea(child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
             const Icon(Icons.check_circle_outline, size: 72),
             const SizedBox(height: 20),
-            Text('${_answers.length} of ${_questions.length} answered', style: Theme.of(context).textTheme.headlineSmall),
-            const Text('Timed sample completed. No official score is available.'),
+            Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+              Text('${(correct * 100 / _questions.length).round()}%', style: theme.textTheme.displayMedium?.copyWith(color: theme.colorScheme.primary)),
+              Text('$correct / ${_questions.length} correct'),
+              const Text('Offline timed sample · Not a server-graded result'),
+            ]))),
+            const SizedBox(height: 12),
+            Text('Correct: $correct · Incorrect: ${_answers.length - correct} · Skipped: ${_questions.length - _answers.length}'),
+            const SizedBox(height: 20),
+            Text('Subject-wise performance', style: theme.textTheme.titleLarge),
+            for (var area = 0; area < subjects.length; area++)
+              Builder(builder: (context) {
+                final indices = [for (var i = 0; i < _questions.length; i++) if (_questions[i].area == area) i];
+                final hits = indices.where((i) => _answers[i] == _questions[i].correctIndex).length;
+                final ratio = indices.isEmpty ? 0.0 : hits / indices.length;
+                return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(subjects[area], style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 6),
+                    if (indices.isEmpty) const Text('Not assessed in this sample') else ...[
+                      Text('$hits / ${indices.length} correct · ${(ratio * 100).round()}%'),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: ratio),
+                    ],
+                  ],
+                )));
+              }),
+            const SizedBox(height: 20),
+            Text('Review answers', style: theme.textTheme.titleLarge),
+            for (var i = 0; i < _questions.length; i++)
+              Card(child: ListTile(
+                title: Text(_questions[i].prompt),
+                subtitle: Text('Your answer: ${_answers[i] == null ? "Skipped" : _questions[i].options[_answers[i]!] }\nCorrect answer: ${_questions[i].options[_questions[i].correctIndex]}\n${_questions[i].explanation}'),
+              )),
             const SizedBox(height: 24),
-            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Return to mock tests')),
+            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Return to Test')),
           ],
         )),
       );
