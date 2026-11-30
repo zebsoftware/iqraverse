@@ -28,6 +28,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Learn the concepts'), findsOneWidget);
     expect(find.text('Your subjects'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Before you begin'), findsOneWidget);
     await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
     await tester.pumpAndSettle();
     expect(find.text('Available courses'), findsOneWidget);
