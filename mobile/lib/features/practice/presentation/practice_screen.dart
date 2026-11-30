@@ -16,13 +16,11 @@ class PracticeScreen extends StatefulWidget {
 }
 
 class _PracticeScreenState extends State<PracticeScreen> {
-  late final _areas = Set<int>.from(
-    List<int>.generate(examSubjects(widget.exam).length, (index) => index),
-  );
+  int _subject = -1;
   Difficulty? _difficulty;
   late int _count = examQuestions(widget.exam).length.clamp(1, 5).toInt();
 
-  List<PracticeQuestion> get _matching => examQuestions(widget.exam).where((q) => _areas.contains(q.area) && (_difficulty == null || q.difficulty == _difficulty)).toList();
+  List<PracticeQuestion> get _matching => examQuestions(widget.exam).where((q) => (_subject == -1 || q.area == _subject) && (_difficulty == null || q.difficulty == _difficulty)).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -38,42 +36,41 @@ class _PracticeScreenState extends State<PracticeScreen> {
         const SizedBox(height: 8),
         Text('${widget.exam.label} practice · Untimed sample questions'),
         const SizedBox(height: 20),
-        Text('Choose subjects', style: Theme.of(context).textTheme.titleLarge),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (var i = 0; i < subjects.length; i++)
-              FilterChip(
-                label: Text(subjects[i]),
-                selected: _areas.contains(i),
-                onSelected: (selected) => setState(() {
-                  if (selected) {
-                    _areas.add(i);
-                  } else {
-                    _areas.remove(i);
-                  }
-                }),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Text('Difficulty', style: Theme.of(context).textTheme.titleLarge),
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Mixed'),
-              selected: _difficulty == null,
-              onSelected: (_) => setState(() => _difficulty = null),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Choose subject', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              initialValue: _subject,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Subject'),
+              items: [
+                const DropdownMenuItem(value: -1, child: Text('All subjects')),
+                for (var i = 0; i < subjects.length; i++)
+                  DropdownMenuItem(value: i, child: Text(subjects[i], overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (value) => setState(() {
+                _subject = value ?? -1;
+                _count = _matching.length.clamp(1, _count).toInt();
+              }),
             ),
-            for (final level in Difficulty.values)
-              ChoiceChip(
-                label: Text(level.name),
-                selected: _difficulty == level,
-                onSelected: (_) => setState(() => _difficulty = level),
-              ),
-          ],
-        ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _difficulty?.name ?? 'mixed',
+              decoration: const InputDecoration(labelText: 'Difficulty'),
+              items: [
+                const DropdownMenuItem(value: 'mixed', child: Text('Mixed')),
+                for (final level in Difficulty.values)
+                  DropdownMenuItem(value: level.name, child: Text(level.name)),
+              ],
+              onChanged: (value) => setState(() {
+                _difficulty = value == null || value == 'mixed' ? null : Difficulty.values.byName(value);
+                _count = _matching.length.clamp(1, _count).toInt();
+              }),
+            ),
+          ]),
+        )),
         const SizedBox(height: 20),
         Text('Requested questions: $_count'),
         Slider(
