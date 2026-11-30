@@ -42,8 +42,6 @@ export class VerificationService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const now = new Date();
-
       const record = await tx.verificationToken.findUnique({
         where: {
           tokenHash: this.hashToken(token),
@@ -57,6 +55,9 @@ export class VerificationService {
         });
       }
 
+      // Serialize verification with resend on the account row before consuming a token.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${record.userId}::uuid FOR UPDATE`;
+      const now = new Date();
       const consumed = await tx.verificationToken.updateMany({
         where: {
           id: record.id,
