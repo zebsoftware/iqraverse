@@ -20,6 +20,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
+  final _token = TextEditingController();
   bool _busy = false;
   late bool _register = widget.register;
   int _tab = 0;
@@ -81,7 +82,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   Future<void> _load() async {
     await session.ensureAccess();
     final account = await session.client.get<Map<String, dynamic>>('me');
-    final variants = await CatalogRepository(session.client).variants();
+    final variants = LocalBackendSession.staging ? <Map<String, dynamic>>[] : await CatalogRepository(session.client).variants();
     if (!mounted) return;
     setState(() {
       session.user = account.data ?? session.user;
@@ -203,6 +204,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     _email.dispose();
     _password.dispose();
     _name.dispose();
+    _token.dispose();
     session.client.close(force: true);
     super.dispose();
   }
@@ -212,11 +214,11 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     final user = session.user;
     if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Local backend workspace')),
+      appBar: AppBar(title: Text(LocalBackendSession.staging ? 'IqraVerse · Online staging' : 'Local backend workspace')),
       body: SafeArea(child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text('Debug only · USB loopback · Verified test accounts only'),
+          Text(LocalBackendSession.staging ? 'Railway HTTPS · Controlled student authentication test. Use your Resend account inbox.' : 'Debug only · USB loopback · Verified test accounts only'),
           const SizedBox(height: 16),
           OutlinedButton(onPressed: _busy ? null : () => _run(_health),
             child: const Text('Check backend health')),
@@ -226,7 +228,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
             child: Text(_message!),
           ),
           if (user == null) ...[
-            Text(_register ? 'Register test student' : 'Sign in to local backend',
+            Text(_register ? 'Register test student' : 'Sign in',
               style: Theme.of(context).textTheme.headlineSmall),
             if (_register) TextField(controller: _name,
               decoration: const InputDecoration(labelText: 'Display name')),
@@ -243,12 +245,16 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                   if (mounted) {
                     setState(() {
                       _register = false;
-                      _message = 'Account created. Ask the backend developer to complete test-account verification.';
+                      _message = LocalBackendSession.staging ? 'Account created. Check your email and enter the verification token below.' : 'Account created. Ask the backend developer to complete test-account verification.';
                     });
                   }
                 } else {
                   await session.login(_email.text, _password.text);
-                  await _load();
+                  if (LocalBackendSession.staging) {
+                    if (mounted) setState(() => _message = 'Signed in successfully over Railway HTTPS.');
+                  } else {
+                    await _load();
+                  }
                 }
                 _password.clear();
               }),
@@ -256,6 +262,20 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
             ),
             TextButton(onPressed: _busy ? null : () => setState(() => _register = !_register),
               child: Text(_register ? 'Return to login' : 'Create test account')),
+            if (LocalBackendSession.staging) ...[
+              const SizedBox(height: 20),
+              const Text('Verify email'),
+              TextField(controller: _token, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Verification token from email')),
+              OutlinedButton(onPressed: _busy ? null : () => _run(() async {
+                await session.verifyEmail(_token.text);
+                _token.clear();
+                if (mounted) setState(() { _register = false; _message = 'Email verified. You can sign in now.'; });
+              }), child: const Text('Verify email')),
+              TextButton(onPressed: _busy ? null : () => _run(() async {
+                await session.resendVerification(_email.text);
+                if (mounted) setState(() => _message = 'If eligible, a verification email will be sent. Check your inbox.');
+              }), child: const Text('Resend verification')),
+            ],
             TextButton(onPressed: _busy ? null : () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const RecoveryScreen())),
               child: const Text('Forgot password?')),
@@ -264,9 +284,13 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
               style: Theme.of(context).textTheme.headlineSmall),
             Text('${user['email'] ?? ''}'),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : () => _run(_load),
-              child: const Text('Reload published examinations')),
-            if (_variants.isEmpty) const Text('No published variants loaded.'),
+            if (LocalBackendSession.staging) ...[
+              const Text('Live student session. Assessment services are intentionally disabled on staging.'),
+              FilledButton(onPressed: _busy ? null : () => _run(() async { await _load(); if (mounted) setState(() => _message = 'Authenticated profile retrieved.'); }), child: const Text('Verify account session')),
+            ] else ...[
+              FilledButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Reload published examinations')),
+              if (_variants.isEmpty) const Text('No published variants loaded.'),
+            ],
             for (final variant in _variants)
               Card(child: ListTile(
                 title: Text('${variant['name']}'),
