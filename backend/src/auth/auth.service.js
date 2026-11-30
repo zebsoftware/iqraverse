@@ -11,6 +11,7 @@ import * as argon2 from 'argon2';
 import { randomBytes, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {teamEmailAllowed} from './student-release-policy.mjs';
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -165,6 +166,7 @@ export class AuthService {
       !user ||
       !validPassword ||
       user.status !== 'active' ||
+      (process.env.NODE_ENV==='production'&&!teamEmailAllowed(user.email)) ||
       !user.profile ||
       !user.roles.length
     ) {
@@ -327,6 +329,7 @@ export class AuthService {
           record.revokedAt ||
           record.expiresAt <= now ||
           !this.isActiveUser(family.user) ||
+          (process.env.NODE_ENV==='production'&&!teamEmailAllowed(family.user.email)) ||
           (process.env.NODE_ENV === 'production' && (!['web','native'].includes(family.transport) || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))
         ) {
           return null;
@@ -416,7 +419,7 @@ export class AuthService {
         },
       });
 
-    if (!family || !this.isActiveUser(family.user) ||
+    if (!family || !this.isActiveUser(family.user) || (process.env.NODE_ENV==='production'&&!teamEmailAllowed(family.user.email)) ||
       (process.env.NODE_ENV === 'production' && (!['web','native'].includes(family.transport) || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))) {
       throw this.invalidSession();
     }

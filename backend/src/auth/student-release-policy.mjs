@@ -5,13 +5,20 @@ const hostname=/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.up\.railway\.app$/;
 const hex=/^[a-f0-9]{64}$/;
 const originPattern=/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export function studentConfig(env=process.env){
- if(env.NODE_ENV!=='production'||env.RAILWAY_HEALTH_ONLY!=='0'||!['native-review-v1','dual-review-v1'].includes(env.STUDENT_API_STAGE)||env.AUTH_INGRESS_REVIEWED!=='1'||env.AUTH_LOCAL_HTTP==='1'||env.AUTH_LOCAL_NATIVE==='1')throw Error('Student review startup not authorized');
+ if(env.NODE_ENV!=='production'||env.RAILWAY_HEALTH_ONLY!=='0'||!['native-review-v1','dual-review-v1','native-viva-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE)||env.AUTH_INGRESS_REVIEWED!=='1'||env.AUTH_LOCAL_HTTP==='1'||env.AUTH_LOCAL_NATIVE==='1')throw Error('Student review startup not authorized');
  if(!hostname.test(env.AUTH_PUBLIC_HOST||'')||!/^re_[A-Za-z0-9_-]{12,}$/.test(env.RESEND_API_KEY||'')||! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(env.AUTH_EMAIL_FROM||'')||!hex.test(env.AUTH_RATE_SECRET||'')||!hex.test(env.JWT_ACCESS_SECRET||'')||env.AUTH_RATE_SECRET===env.JWT_ACCESS_SECRET)throw Error('Student review config invalid');
- if(env.AUTH_PUBLIC_HOST==='iqraverse-production-c4667bc0.up.railway.app')throw Error('Review mode cannot use current production hostname');
+ const viva=['native-viva-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE);
+ const live=env.AUTH_PUBLIC_HOST==='iqraverse-production-c4667bc0.up.railway.app';
+ if(live!==viva)throw Error('Viva stage and production hostname must match');
+ const allowlist=viva?(env.VIVA_STUDENT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean):[];
+ if(viva&&(!allowlist.length||allowlist.length>20||new Set(allowlist).size!==allowlist.length||allowlist.some(x=>! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(x)||x.length>254)))throw Error('Explicit team email allowlist required');
+ if(!hex.test(env.AUTH_OTP_SECRET||'')||[env.AUTH_RATE_SECRET,env.JWT_ACCESS_SECRET].includes(env.AUTH_OTP_SECRET))throw Error('Independent OTP secret required');
+ if(viva&&['STUDENT_CATALOG_ENABLED','STUDENT_LEARNING_ENABLED','STUDENT_PRACTICE_ENABLED'].some(k=>!['0','1'].includes(env[k])))throw Error('Explicit service flags required');
+ if(viva&&((env.STUDENT_LEARNING_ENABLED==='1'||env.STUDENT_PRACTICE_ENABLED==='1'||env.STUDENT_ASSESSMENTS_ENABLED==='1')&&env.STUDENT_CATALOG_ENABLED!=='1'))throw Error('Catalog required for learning and assessment');
  if(!['0','1'].includes(env.STUDENT_ASSESSMENTS_ENABLED))throw Error('Explicit assessment gate required');
- const webEnabled=env.STUDENT_API_STAGE==='dual-review-v1';
- if(webEnabled&&(!originPattern.test(env.AUTH_WEB_ORIGIN||'')||env.AUTH_WEB_ORIGIN==='https://'+env.AUTH_PUBLIC_HOST||!hex.test(env.AUTH_WEB_PROXY_SECRET||'')||[env.AUTH_RATE_SECRET,env.JWT_ACCESS_SECRET].includes(env.AUTH_WEB_PROXY_SECRET)))throw Error('Web proxy config invalid');
- return {host:env.AUTH_PUBLIC_HOST,assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET,webEnabled,webOrigin:webEnabled?env.AUTH_WEB_ORIGIN:undefined,proxySecret:webEnabled?env.AUTH_WEB_PROXY_SECRET:undefined};
+ const webEnabled=['dual-review-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE);
+ if(webEnabled&&(!originPattern.test(env.AUTH_WEB_ORIGIN||'')||env.AUTH_WEB_ORIGIN==='https://'+env.AUTH_PUBLIC_HOST||!hex.test(env.AUTH_WEB_PROXY_SECRET||'')||[env.AUTH_RATE_SECRET,env.JWT_ACCESS_SECRET,env.AUTH_OTP_SECRET].includes(env.AUTH_WEB_PROXY_SECRET)))throw Error('Web proxy config invalid');
+ return {host:env.AUTH_PUBLIC_HOST,viva,allowlist,otpSecret:env.AUTH_OTP_SECRET,catalog:viva?env.STUDENT_CATALOG_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',learning:viva?env.STUDENT_LEARNING_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',practice:viva?env.STUDENT_PRACTICE_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET,webEnabled,webOrigin:webEnabled?env.AUTH_WEB_ORIGIN:undefined,proxySecret:webEnabled?env.AUTH_WEB_PROXY_SECRET:undefined};
 }
 const id='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const routes=[
@@ -45,7 +52,15 @@ export function studentRoute(method,path,h,cfg){
  }
  // Only refresh/logout consume a cookie. Proxy drops cookies on all student data routes.
  if(h.cookie!==undefined)return null;
- if(method==='GET'&&path==='/api/v1/me')return 'student';
- if(cfg.assessments&&routes.some(([m,r])=>m===method&&r.test(path)))return 'student';
+ if(['GET','PATCH'].includes(method)&&path==='/api/v1/me')return 'student';
+ if(method==='GET'&&path==='/api/v1/capabilities')return 'student';
+ if(!routes.some(([m,r])=>m===method&&r.test(path)))return null;
+ if(path.startsWith('/api/v1/exams/'))return cfg.catalog&&(!path.endsWith('/blueprints')||cfg.assessments)?'student':'unavailable';
+ if(path.startsWith('/api/v1/learning/'))return cfg.learning?'student':'unavailable';
+ if(path==='/api/v1/attempts/custom')return cfg.practice?'student':'unavailable';
+ if(path==='/api/v1/attempts/mock'||path.endsWith('/integrity-events'))return cfg.assessments?'student':'unavailable';
+ return cfg.practice||cfg.assessments?'student':'unavailable';
  return null;
 }
+
+export function teamEmailAllowed(email,env=process.env){if(!['native-viva-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE))return true;return typeof email==='string'&&(env.VIVA_STUDENT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).includes(email.toLowerCase());}

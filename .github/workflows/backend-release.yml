@@ -1,7 +1,7 @@
 name: Backend release checks
 on:
   push:
-    branches: [review/production-auth-mock, main, feature/backend-foundation]
+    branches: [review/production-auth-mock, release/viva-production, main, feature/backend-foundation]
     paths: ['backend/**', '.github/workflows/backend-release.yml']
   pull_request:
     paths: ['backend/**', '.github/workflows/backend-release.yml']

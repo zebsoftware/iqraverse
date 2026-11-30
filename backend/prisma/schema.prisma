@@ -137,6 +137,8 @@ model RefreshSession {
 }
 
 model VerificationToken {
+  otpVersion Int @default(1) @map("otp_version")
+  failedAttempts Int @default(0) @map("failed_attempts")
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   tokenHash String    @unique @map("token_hash")

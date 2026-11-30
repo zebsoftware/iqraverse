@@ -8,13 +8,13 @@ test('provider diagnostics classify HTTP failures without using provider respons
 test('both account mail purposes send once, with idempotency, explicit timeout, no redirect',async()=>{
  for(const purpose of ['verification','password-reset']){
   let count=0;
-  await sendAccountMail('student@example.invalid','a'.repeat(64),cfg,purpose,async(url,opts)=>{
+  await sendAccountMail('student@example.invalid',(purpose==='verification'?'012345':'a'.repeat(64)),cfg,purpose,async(url,opts)=>{
    count++;assert.equal(url,'https://api.resend.com/emails');assert.equal(opts.redirect,'error');assert.ok(opts.signal);assert.match(opts.headers['Idempotency-Key'],/^iqraverse-/);
-   const body=JSON.parse(opts.body);assert.equal(body.from,cfg.emailFrom);assert.deepEqual(body.to,['student@example.invalid']);assert.ok(body.text.includes('a'.repeat(64)));return {ok:true,status:200};
+   const body=JSON.parse(opts.body);assert.equal(body.from,cfg.emailFrom);assert.deepEqual(body.to,['student@example.invalid']);assert.ok(body.text.includes(purpose==='verification'?'012345':'a'.repeat(64)));return {ok:true,status:200};
   });assert.equal(count,1);
  }
 });
 test('provider rejection and network failure do not masquerade as delivered',async()=>{
- await assert.rejects(sendAccountMail('student@example.invalid','a'.repeat(64),cfg,'verification',async()=>({ok:false,status:403})),/Account email unavailable/);
+ await assert.rejects(sendAccountMail('student@example.invalid','012345',cfg,'verification',async()=>({ok:false,status:403})),/Account email unavailable/);
  await assert.rejects(sendAccountMail('student@example.invalid','a'.repeat(64),cfg,'password-reset',async()=>{throw Error('private data');}),/Account email unavailable/);
 });

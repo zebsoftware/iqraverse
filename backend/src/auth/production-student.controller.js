@@ -1,12 +1,12 @@
-import {Controller,Post,Get,Req,Res,HttpCode,Inject,HttpException} from '@nestjs/common';
+import {Controller,Post,Get,Patch,Req,Res,HttpCode,Inject,HttpException} from '@nestjs/common';
 import {AuthService} from './auth.service.js';
 import {VerificationService} from './verification.service.js';
 import {PrismaService} from '../prisma/prisma.service.js';
-import {studentConfig,studentRoute,requestTransport} from './student-release-policy.mjs';
+import {studentConfig,studentRoute,requestTransport,teamEmailAllowed} from './student-release-policy.mjs';
 import {sessionPresentation} from './production-auth-policy.mjs';
 import {refreshInput,REFRESH_COOKIE,COOKIE_OPTIONS} from './web-refresh-credential.mjs';
 import {takeAuthBudget} from './production-rate.mjs';
-import {issueVerification} from './production-verification.mjs';
+import {issueVerification,consumeVerification} from './production-verification.mjs';
 import {requestReset,consumeReset} from './password-recovery.mjs';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
@@ -14,7 +14,7 @@ const err=(status,code,message)=>new HttpException({code,message},status);
 const emailSchema=z.string().trim().toLowerCase().max(254).pipe(z.email());
 const password=z.string().min(8).max(1024);
 const token=z.string().regex(/^[a-f0-9]{64}$/);
-const schemas={register:z.object({email:emailSchema,password,displayName:z.string().trim().min(1).max(200)}).strict(),login:z.object({email:emailSchema,password}).strict(),'verify-email':z.object({token}).strict(),'resend-verification':z.object({email:emailSchema}).strict(),'forgot-password':z.object({email:emailSchema}).strict(),'reset-password':z.object({token,password:z.string().min(12).max(1024)}).strict()};
+const schemas={register:z.object({email:emailSchema,password,displayName:z.string().trim().min(1).max(200)}).strict(),login:z.object({email:emailSchema,password}).strict(),'verify-email':z.object({email:emailSchema,code:z.string().regex(/^\d{6}$/)}).strict(),'resend-verification':z.object({email:emailSchema}).strict(),'forgot-password':z.object({email:emailSchema}).strict(),'reset-password':z.object({token,password:z.string().min(12).max(1024)}).strict()};
 function present(s,kind,res){
  const remaining=Math.min(7*24*60*60*1000,s.familyExpiresAt.getTime()-Date.now());
  const p=sessionPresentation(s,s.transport,kind,remaining);
@@ -44,6 +44,7 @@ export class ProductionStudentAuthController {
    return {credential,cfg,kind};
   }
   if(!body)throw err(400,'VALIDATION_ERROR','Invalid request');
+  if(body.email&&!teamEmailAllowed(body.email))throw err(403,'FORBIDDEN','Account not enabled');
   return {body,cfg,kind};
  }
  async register(req){
@@ -62,7 +63,7 @@ export class ProductionStudentAuthController {
  }
  async forgotPassword(req){const {body,cfg}=await this.input(req,'forgot-password');try{await requestReset(this.prisma,body.email,cfg);}catch{}return {message:'If the account is eligible, a recovery email will be sent'};}
  async resetPassword(req){const {body}=await this.input(req,'reset-password');if(!await consumeReset(this.prisma,body.token,body.password))throw err(400,'VALIDATION_ERROR','Invalid or expired reset token');return {message:'Password reset successfully'};}
- async verifyEmail(req){const {body}=await this.input(req,'verify-email');return this.verify.verifyToken(body.token);}
+ async verifyEmail(req){const {body,cfg}=await this.input(req,'verify-email');if(!await consumeVerification(this.prisma,body.email,body.code,cfg))throw err(400,'INVALID_TOKEN','Invalid or expired verification code');return {message:'Email verified successfully'};}
  async logout(req,res){
   const {credential,kind}=await this.input(req,'logout'),a=await this.access(req,kind),hash=createHash('sha256').update(credential).digest('hex');
   await this.prisma.$transaction(async tx=>{
@@ -77,6 +78,8 @@ export class ProductionStudentAuthController {
   return {message:'Logged out successfully'};
  }
  async me(req){return (await this.access(req)).user;}
+ async capabilities(req){await this.access(req);const c=studentConfig();return {catalog:c.catalog,learning:c.learning,practice:c.practice,mock:c.assessments,registration:c.viva?'team-only':'review'};}
+ async updateMe(req){const a=await this.access(req);const parsed=z.object({displayName:z.string().trim().min(1).max(200)}).strict().safeParse(req.body);if(!parsed.success)throw err(400,'VALIDATION_ERROR','Invalid profile');return this.prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM users WHERE id=${a.user.id}::uuid FOR UPDATE`;const f=await tx.authSessionFamily.findFirst({where:{id:a.familyId,userId:a.user.id,revokedAt:null,expiresAt:{gt:new Date()}}});if(!f)throw err(401,'UNAUTHENTICATED','Invalid session');await tx.profile.update({where:{userId:a.user.id},data:{displayName:parsed.data.displayName}});return {...a.user,displayName:parsed.data.displayName};});}
 }
 Controller()(ProductionStudentAuthController);
 Inject(AuthService)(ProductionStudentAuthController,undefined,0);Inject(VerificationService)(ProductionStudentAuthController,undefined,1);Inject(PrismaService)(ProductionStudentAuthController,undefined,2);
@@ -86,3 +89,5 @@ for(const [method,path,status] of [['register','register',201],['login','login',
  if(['login','refresh','logout'].includes(method))Res({passthrough:true})(p,method,1);
 }
 const p=ProductionStudentAuthController.prototype,d=Object.getOwnPropertyDescriptor(p,'me');Get('me')(p,'me',d);Req()(p,'me',0);
+
+for(const [name,path,verb] of [['capabilities','capabilities',Get],['updateMe','me',Patch]]){const p=ProductionStudentAuthController.prototype,d=Object.getOwnPropertyDescriptor(p,name);verb(path)(p,name,d);Req()(p,name,0);}

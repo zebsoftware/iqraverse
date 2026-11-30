@@ -6,7 +6,7 @@ global.fetch=async(url,options)=>{
  assert.equal(url,'https://api.resend.com/emails');
  const body=JSON.parse(options.body);
  assert.match(body.to[0],/^ci-[a-f0-9-]+@example\.invalid$/);
- const token=body.text.match(/[a-f0-9]{64}$/)?.[0];
+ const token=body.text.match(body.subject.includes('Reset')?/[a-f0-9]{64}$/:/\d{6}$/)?.[0];
  assert.ok(token);
  process.send({type:'ci-mail',purpose:body.subject.includes('Reset')?'reset':'verify',token});
  return {ok:true,status:200};

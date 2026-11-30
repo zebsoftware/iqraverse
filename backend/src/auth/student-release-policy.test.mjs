@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studentConfig,studentRoute,nativeHeaders} from './student-release-policy.mjs';
-const env={NODE_ENV:'production',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'native-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:'staging-example.up.railway.app',RESEND_API_KEY:'re_example_key_not_real',AUTH_EMAIL_FROM:'verify@example.com',AUTH_RATE_SECRET:'a'.repeat(64),JWT_ACCESS_SECRET:'b'.repeat(64),STUDENT_ASSESSMENTS_ENABLED:'0'};
+const env={NODE_ENV:'production',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'native-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:'staging-example.up.railway.app',RESEND_API_KEY:'re_example_key_not_real',AUTH_EMAIL_FROM:'verify@example.com',AUTH_RATE_SECRET:'a'.repeat(64),JWT_ACCESS_SECRET:'b'.repeat(64),AUTH_OTP_SECRET:'d'.repeat(64),STUDENT_ASSESSMENTS_ENABLED:'0'};
 const cfg=studentConfig(env),h={host:cfg.host,'x-forwarded-proto':'https','content-type':'application/json','x-iqraverse-client':'native'};
 test('config fails closed on unsafe or missing settings',()=>{
  for(const patch of [{NODE_ENV:'development'},{RAILWAY_HEALTH_ONLY:'1'},{STUDENT_API_STAGE:''},{AUTH_INGRESS_REVIEWED:'0'},{AUTH_LOCAL_HTTP:'1'},{AUTH_LOCAL_NATIVE:'1'},{AUTH_PUBLIC_HOST:'http://host'},{AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app'},{RESEND_API_KEY:''},{AUTH_EMAIL_FROM:'bad'},{AUTH_RATE_SECRET:'bad'},{AUTH_RATE_SECRET:env.JWT_ACCESS_SECRET},{STUDENT_ASSESSMENTS_ENABLED:''}])assert.throws(()=>studentConfig({...env,...patch}));
@@ -15,7 +15,7 @@ test('reject browser transport, wrong host, forwarding and content type',()=>{
  assert.equal(nativeHeaders({'sec-fetch-mode':'cors'}),false);
 });
 test('no local or admin routes or Swagger; assessments gated separately',()=>{
- for(const path of ['/docs','/api/v1/admin','/api/v1/auth/local-login','/api/v1/auth/reset-password','/api/v1/exams/variants','/api/v1/learning/topics/00000000-0000-4000-8000-000000000001/lessons'])assert.equal(studentRoute('GET',path,h,cfg),null);
+ for(const path of ['/docs','/api/v1/admin','/api/v1/auth/local-login','/api/v1/auth/reset-password'])assert.equal(studentRoute('GET',path,h,cfg),null);
  const enabled=studentConfig({...env,STUDENT_ASSESSMENTS_ENABLED:'1'});
  assert.equal(studentRoute('GET','/api/v1/me',h,cfg),'student');
  assert.equal(studentRoute('GET','/api/v1/exams/variants',h,enabled),'student');
@@ -41,8 +41,8 @@ test('same-origin browser auth and native continue to work only through approved
  assert.equal(requestTransport('POST',h,dual),'native');
  const {origin,...read}=w;
  assert.equal(studentRoute('GET','/api/v1/me',read,dual),'student');
- assert.equal(studentRoute('GET','/api/v1/exams/variants',read,dual),null);
- assert.equal(studentRoute('GET','/api/v1/exams/variants',read,{...dual,assessments:true}),'student');
+ assert.equal(studentRoute('GET','/api/v1/exams/variants',read,dual),'unavailable');
+ assert.equal(studentRoute('GET','/api/v1/exams/variants',read,{...dual,catalog:true,assessments:true}),'student');
  assert.equal(studentRoute('GET','/api/v1/me',{...read,cookie:'x=y'},dual),null);
 });
 test('deny absent/wrong proof, cross-origin, missing CSRF, unsafe edge and browser masquerading as native',()=>{
@@ -74,3 +74,6 @@ test('verification and delivery errors preserve safe stable codes',()=>{
  assert.equal(errorBody(409,{code:'ACCOUNT_CONFLICT'}).code,'ACCOUNT_CONFLICT');
  assert.deepEqual(errorBody(503,{message:'provider secret'}),{code:'SERVICE_UNAVAILABLE',message:'Service temporarily unavailable'});
 });
+
+import {teamEmailAllowed} from './student-release-policy.mjs';
+test('controlled production mode requires real hostname, explicit flags and team allowlist',()=>{const v={...env,STUDENT_API_STAGE:'native-viva-v1',AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app',VIVA_STUDENT_EMAILS:'one@example.invalid,two@example.invalid',STUDENT_CATALOG_ENABLED:'1',STUDENT_LEARNING_ENABLED:'1',STUDENT_PRACTICE_ENABLED:'0'};const cfg=studentConfig(v),headers={...h,host:cfg.host};assert.equal(teamEmailAllowed('ONE@example.invalid',v),true);assert.equal(teamEmailAllowed('other@example.invalid',v),false);assert.equal(studentRoute('GET','/api/v1/exams/variants',headers,cfg),'student');assert.equal(studentRoute('POST','/api/v1/attempts/mock',headers,cfg),'unavailable');assert.equal(studentRoute('POST','/api/v1/attempts/custom',headers,cfg),'unavailable');assert.throws(()=>studentConfig({...v,VIVA_STUDENT_EMAILS:''}));assert.throws(()=>studentConfig({...v,AUTH_PUBLIC_HOST:env.AUTH_PUBLIC_HOST}));assert.throws(()=>studentConfig({...v,STUDENT_CATALOG_ENABLED:'0'}));});

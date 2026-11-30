@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 const u=new URL(process.env.DATABASE_URL||'http://invalid');
 assert.ok(process.env.CI==='true'&&['localhost','127.0.0.1'].includes(u.hostname)&&u.pathname==='/iqraverse_ci'&&!u.search,'CI database required');
 const port=3017,host='ci-isolated.up.railway.app',webOrigin='https://web.example.invalid',proxy=randomBytes(32).toString('hex');
-const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex')};
+const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex'),AUTH_OTP_SECRET:randomBytes(32).toString('hex')};
 const child=fork(fileURLToPath(new URL('./ci-http-child.cjs',import.meta.url)),[],{env,stdio:['ignore','inherit','inherit','ipc']});
 const mail=new Map();child.on('message',m=>{if(m?.type==='ci-mail')mail.set(m.purpose,m.token);});
 const native={'X-IqraVerse-Client':'native'};
@@ -30,13 +30,15 @@ try{
  let ready=false;
  for(let i=0;i<30;i++){if(child.exitCode!==null)throw Error('Server exited');try{if((await request('/health',null)).status===200){ready=true;break;}}catch{}await delay(1000);}
  assert.ok(ready,'CI server did not start');
- await request('/me',401);await request('/admin/sources',403);await request('/exams/variants',403);
+ await request('/me',401);await request('/admin/sources',403);await request('/exams/variants',503);
  await request('/auth/register',403,'POST',{email,password,displayName:'CI student'},undefined,{...native,Origin:webOrigin});
  const reg=await request('/auth/register',201,'POST',{email,password,displayName:'CI student'});assert.deepEqual(reg.body.roles,['student']);assert.equal(reg.body.email,email);
  await request('/auth/login',401,'POST',{email,password});
- const verify=await token('verify');await request('/auth/verify-email',200,'POST',{token:verify});await request('/auth/verify-email',400,'POST',{token:verify});
+ const verify=await token('verify');await request('/auth/verify-email',200,'POST',{email,code:verify});await request('/auth/verify-email',400,'POST',{email,code:verify});
  const s=(await request('/auth/login',200,'POST',{email,password})).body;assert.match(s.refreshToken,/^[a-f0-9]{64}$/);assert.ok(s.accessToken);
  assert.equal((await request('/me',200,'GET',undefined,s.accessToken)).body.email,email);
+ assert.equal((await request('/me',200,'PATCH',{displayName:'Updated CI student'},s.accessToken)).body.displayName,'Updated CI student');
+ assert.equal((await request('/capabilities',200,'GET',undefined,s.accessToken)).body.mock,false);
  const rotated=(await request('/auth/refresh',200,'POST',{refreshToken:s.refreshToken})).body;
  await request('/auth/refresh',401,'POST',{refreshToken:s.refreshToken});
  await request('/me',401,'GET',undefined,rotated.accessToken);

@@ -1,0 +1,1 @@
+ALTER TABLE verification_tokens ADD COLUMN otp_version INTEGER NOT NULL DEFAULT 1 CHECK(otp_version IN (1,2)), ADD COLUMN failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK(failed_attempts BETWEEN 0 AND 5);

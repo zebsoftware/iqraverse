@@ -52,8 +52,10 @@ async function bootstrap() {
       // The only unauthenticated non-TLS exception is the health probe. The review
       // boundary assumes the public edge has been verified and private access isolated.
       if (req.method !== 'GET' || req.path !== '/api/v1/health') {
-        if (!config || !studentRoute(req.method,req.path,req.headers,config)) return res.status(403).json(errorBody(403));
-        if (['POST','PUT'].includes(req.method) && req.path!=='/api/v1/health' && (Number(req.headers['content-length']||0)>0||req.headers['transfer-encoding']!==undefined) && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||'')) return res.status(415).json(errorBody(415));
+        const route=config&&studentRoute(req.method,req.path,req.headers,config);
+        if(!route)return res.status(403).json(errorBody(403));
+        if(route==='unavailable')return res.status(503).json({code:'SERVICE_UNAVAILABLE',message:'This service is not released'});
+        if (['POST','PUT','PATCH'].includes(req.method) && req.path!=='/api/v1/health' && (Number(req.headers['content-length']||0)>0||req.headers['transfer-encoding']!==undefined) && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||'')) return res.status(415).json(errorBody(415));
         req.studentTransport = requestTransport(req.method,req.headers,config);
         res.setHeader('Strict-Transport-Security','max-age=31536000');
         return next();
@@ -71,7 +73,10 @@ async function bootstrap() {
       // Fail before listening if required schema or seeded role is absent.
       await prisma.$queryRaw`SELECT transport FROM auth_session_families LIMIT 0`;
       await prisma.$queryRaw`SELECT attempts FROM auth_rate_windows LIMIT 0`;
+      await prisma.$queryRaw`SELECT otp_version,failed_attempts FROM verification_tokens LIMIT 0`;
       if (!(await prisma.role.findUnique({where:{name:'student'}}))) throw Error('Student role missing');
+      if(config.catalog&&!await prisma.syllabusVersion.findFirst({where:{status:'published',variant:{isActive:true,exam:{isActive:true,code:'NSCT'}}},select:{id:true}}))throw Error('Published syllabus required');
+      if(config.learning)await prisma.$queryRaw`SELECT id FROM curriculum_lessons LIMIT 0`;
       if(config.assessments){
         await prisma.$queryRaw`SELECT id FROM blueprints LIMIT 0`;
         await prisma.$queryRaw`SELECT blueprint_id FROM blueprint_sections LIMIT 0`;
@@ -94,7 +99,7 @@ async function bootstrap() {
   }
 
   await app.listen(port, production ? '0.0.0.0' : '127.0.0.1');
-  if(config?.assessments){
+  if(config){
     const db=app.get(PrismaService);let running=false;
     const tick=async()=>{if(running)return;running=true;try{const r=await expireDueMocks(db);if(r.failed)console.warn(JSON.stringify({event:'mock_expiry_failure',count:r.failed}));}catch{console.warn(JSON.stringify({event:'mock_expiry_worker_unavailable'}));}finally{running=false;}};
     const timer=setInterval(tick,15000);timer.unref();
