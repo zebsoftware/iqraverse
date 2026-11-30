@@ -42,9 +42,9 @@ class LocalBackendSession {
     });
   }
 
-  Future<void> verifyEmail(String token) async {
+  Future<void> verifyEmail(String token, {String? email}) async {
     _check();
-    await client.post<dynamic>('auth/verify-email', options: _native, data: {'token': token.trim()});
+    await client.post<dynamic>('auth/verify-email', options: _native, data: production ? {'email': email?.trim(), 'code': token.trim()} : {'token': token.trim()});
   }
 
   Future<void> resendVerification(String email) async {
@@ -149,6 +149,7 @@ class LocalBackendSession {
       final code = body is Map ? body['code'] : null;
       if (hosted && error.response?.statusCode == 403) return 'This service is not available yet. Please try again later.';
       return switch (code) {
+        'INVALID_TOKEN' => 'Invalid or expired code. Request a new email and try again.',
         'EMAIL_NOT_VERIFIED' => 'Verify your email before signing in.',
         'INVALID_CREDENTIALS' => 'Invalid email or password.',
         'ACCOUNT_CONFLICT' || 'EMAIL_ALREADY_EXISTS' || 'CONFLICT' => 'An account may already exist. Try signing in or resending verification.',
