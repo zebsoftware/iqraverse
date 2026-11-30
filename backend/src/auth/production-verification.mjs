@@ -1,10 +1,7 @@
 import {randomBytes,createHash} from 'node:crypto';
+import {sendAccountMail} from './account-mail.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
-export async function sendVerification(email,token,config,send=fetch){
- const response=await send('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+config.mailKey,'Content-Type':'application/json','Idempotency-Key':'iqraverse-verification-'+sha(token)},body:JSON.stringify({from:config.emailFrom,to:[email],subject:'Verify your IqraVerse email',text:'If you just registered for IqraVerse, enter this one-time token in the application within one hour. Do not share it with anyone. If you did not register, ignore this email.\n\n'+token})});
- // Do not log provider response, API key, recipient or token.
- if(!response.ok)throw Error('Verification delivery unavailable');
-}
+export function sendVerification(email,token,config,send=fetch){return sendAccountMail(email,token,config,'verification',send);}
 export async function issueVerification(prisma,email,config){
  const issued=await prisma.$transaction(async tx=>{
   const candidate=await tx.user.findUnique({where:{email},select:{id:true}});

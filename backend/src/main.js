@@ -48,18 +48,6 @@ async function bootstrap() {
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('Cache-Control', 'no-store');
-      // Temporary staging-only observation. No credentials, raw headers or IPs logged.
-      if (process.env.AUTH_INGRESS_PROBE === '1' &&
-          process.env.RAILWAY_HEALTH_ONLY === '1' &&
-          process.env.AUTH_PUBLIC_HOST === 'radiant-harmony-staging.up.railway.app' &&
-          req.method === 'GET' && req.path === '/api/v1/health' &&
-          ['baseline','spoof-http','spoof-chain','duplicate','plain-http'].includes(req.headers['x-iqraverse-ingress-probe'])) {
-        console.log(JSON.stringify({type:'iqraverse-ingress-probe',
-          test:req.headers['x-iqraverse-ingress-probe'],
-          hostMatches:req.headers.host===process.env.AUTH_PUBLIC_HOST,
-          protoExactlyHttps:req.headers['x-forwarded-proto']==='https',
-          edgeHeaderPresent:typeof req.headers['x-railway-edge']==='string'}));
-      }
       // The only unauthenticated non-TLS exception is the health probe. The review
       // boundary assumes the public edge has been verified and private access isolated.
       if (req.method !== 'GET' || req.path !== '/api/v1/health') {

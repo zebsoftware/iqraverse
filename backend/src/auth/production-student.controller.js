@@ -7,13 +7,14 @@ import {sessionPresentation} from './production-auth-policy.mjs';
 import {refreshInput,REFRESH_COOKIE,COOKIE_OPTIONS} from './web-refresh-credential.mjs';
 import {takeAuthBudget} from './production-rate.mjs';
 import {issueVerification} from './production-verification.mjs';
+import {requestReset,consumeReset} from './password-recovery.mjs';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 const err=(status,code,message)=>new HttpException({code,message},status);
 const emailSchema=z.string().trim().toLowerCase().max(254).pipe(z.email());
 const password=z.string().min(8).max(1024);
 const token=z.string().regex(/^[a-f0-9]{64}$/);
-const schemas={register:z.object({email:emailSchema,password,displayName:z.string().trim().min(1).max(200)}).strict(),login:z.object({email:emailSchema,password}).strict(),'verify-email':z.object({token}).strict(),'resend-verification':z.object({email:emailSchema}).strict()};
+const schemas={register:z.object({email:emailSchema,password,displayName:z.string().trim().min(1).max(200)}).strict(),login:z.object({email:emailSchema,password}).strict(),'verify-email':z.object({token}).strict(),'resend-verification':z.object({email:emailSchema}).strict(),'forgot-password':z.object({email:emailSchema}).strict(),'reset-password':z.object({token,password:z.string().min(12).max(1024)}).strict()};
 function present(s,kind,res){
  const remaining=Math.min(7*24*60*60*1000,s.familyExpiresAt.getTime()-Date.now());
  const p=sessionPresentation(s,s.transport,kind,remaining);
@@ -59,6 +60,8 @@ export class ProductionStudentAuthController {
   try{await issueVerification(this.prisma,body.email,cfg);}catch{}
   return {message:'If verification is required, an email will be sent'};
  }
+ async forgotPassword(req){const {body,cfg}=await this.input(req,'forgot-password');try{await requestReset(this.prisma,body.email,cfg);}catch{}return {message:'If the account is eligible, a recovery email will be sent'};}
+ async resetPassword(req){const {body}=await this.input(req,'reset-password');if(!await consumeReset(this.prisma,body.token,body.password))throw err(400,'VALIDATION_ERROR','Invalid or expired reset token');return {message:'Password reset successfully'};}
  async verifyEmail(req){const {body}=await this.input(req,'verify-email');return this.verify.verifyToken(body.token);}
  async logout(req,res){
   const {credential,kind}=await this.input(req,'logout'),a=await this.access(req,kind),hash=createHash('sha256').update(credential).digest('hex');
@@ -77,7 +80,7 @@ export class ProductionStudentAuthController {
 }
 Controller()(ProductionStudentAuthController);
 Inject(AuthService)(ProductionStudentAuthController,undefined,0);Inject(VerificationService)(ProductionStudentAuthController,undefined,1);Inject(PrismaService)(ProductionStudentAuthController,undefined,2);
-for(const [method,path,status] of [['register','register',201],['login','login',200],['refresh','refresh',200],['logout','logout',200],['verifyEmail','verify-email',200],['resend','resend-verification',200]]){
+for(const [method,path,status] of [['register','register',201],['login','login',200],['refresh','refresh',200],['logout','logout',200],['verifyEmail','verify-email',200],['resend','resend-verification',200],['forgotPassword','forgot-password',200],['resetPassword','reset-password',200]]){
  const p=ProductionStudentAuthController.prototype,d=Object.getOwnPropertyDescriptor(p,method);
  Post('auth/'+path)(p,method,d);HttpCode(status)(p,method,d);Req()(p,method,0);
  if(['login','refresh','logout'].includes(method))Res({passthrough:true})(p,method,1);

@@ -39,7 +39,7 @@ export function studentRoute(method,path,h,cfg){
  if(method==='GET'&&path==='/api/v1/health')return 'health';
  const kind=requestTransport(method,h,cfg);
  if(!kind)return null;
- if(method==='POST'&&/^\/api\/v1\/auth\/(register|login|refresh|logout|verify-email|resend-verification)$/.test(path)){
+ if(method==='POST'&&/^\/api\/v1\/auth\/(register|login|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)$/.test(path)){
   if(typeof h['content-type']!=='string'||!/^application\/json(?:\s*;|$)/i.test(h['content-type']))return null;
   return 'auth';
  }

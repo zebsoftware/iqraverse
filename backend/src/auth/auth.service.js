@@ -139,7 +139,7 @@ export class AuthService {
 
   // VALIDATE LOGIN
 
-  async validateCredentials(body) {
+  async validateCredentials(body, db = this.prisma) {
     const validation = loginSchema.safeParse(body);
 
     if (!validation.success) {
@@ -151,7 +151,7 @@ export class AuthService {
 
     const { email, password } = validation.data;
 
-    const user = await this.prisma.user.findUnique({
+    const user = await db.user.findUnique({
       where: { email },
       include: userRelations,
     });
@@ -213,7 +213,14 @@ export class AuthService {
 
   async login(body, transport = null) {
     this.assertTransport(transport);
-    const user = await this.validateCredentials(body);
+    const parsed=loginSchema.safeParse(body);
+    if(!parsed.success)throw new BadRequestException({code:'VALIDATION_ERROR',message:'Invalid login data'});
+    const passwordInput=parsed.data;
+    // Keep credential verification and family issuance under the same owner lock as reset.
+    return this.prisma.$transaction(async tx=>{
+    const candidate=await tx.user.findUnique({where:{email:passwordInput.email},select:{id:true}});
+    if(candidate)await tx.$queryRaw`SELECT id FROM users WHERE id=${candidate.id}::uuid FOR UPDATE`;
+    const user = await this.validateCredentials(passwordInput,tx);
     if (process.env.NODE_ENV === 'production' && (!['web','native'].includes(transport) || user.roles.length !== 1 || user.roles[0] !== 'student')) throw this.invalidSession();
 
     const refreshToken = randomBytes(32).toString('hex');
@@ -223,7 +230,7 @@ export class AuthService {
     );
 
     const family =
-      await this.prisma.authSessionFamily.create({
+      await tx.authSessionFamily.create({
         data: {
           userId: user.id,
           transport,
@@ -248,6 +255,7 @@ export class AuthService {
       expiresIn: ACCESS_TTL,
       user,
     };
+    },{timeout:15000});
   }
 
   // ROTATE REFRESH TOKEN
@@ -266,10 +274,11 @@ export class AuthService {
     const result = await this.prisma.$transaction(
       async (tx) => {
         const existing = await tx.refreshSession.findUnique({
-          where: { tokenHash },
+          where: { tokenHash }, include:{family:{select:{userId:true}}},
         });
 
         if (!existing) return null;
+        await tx.$queryRaw`SELECT id FROM users WHERE id=${existing.family.userId}::uuid FOR UPDATE`;
 
         await tx.$queryRaw`
           SELECT id
