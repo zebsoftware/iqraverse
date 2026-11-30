@@ -13,6 +13,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
     redirect: (context, state) {
+      if (LocalBackendSession.production && ['/home', '/exams'].contains(state.matchedLocation)) {
+        return '/login';
+      }
       if (state.matchedLocation == '/home' &&
           ref.read(activeExamProvider) == null) {
         return '/exams';
