@@ -153,7 +153,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         const ListTile(leading: Icon(Icons.save_outlined), title: Text('Answer saving'), subtitle: Text('Only server-confirmed answers are graded.')),
         const ListTile(leading: Icon(Icons.insights_outlined), title: Text('Results'), subtitle: Text('Overall marks and subject-wise performance after finalization.')),
         FilledButton(onPressed: _busy || variant['examCode'] != 'NSCT' ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMockScreen(session: session, variant: variant))), child: const Text('Open Test')),
-        const Text('Requires a published full mock on the connected development backend. Railway student APIs are not released.'),
+        const Text('Available when an approved full mock is published.'),
       ]);
     } else if (_tab == 2) {
       children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
@@ -184,7 +184,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
       ]))),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('Local development · server data'),
+        if (!LocalBackendSession.production) const Text('Local development · server data'),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
         ...children,
@@ -230,13 +230,13 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   Widget build(BuildContext context) {
     final user = session.user;
     if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
-    if (LocalBackendSession.staging && user == null) return _studentAuth(context);
+    if (LocalBackendSession.hosted && user == null) return _studentAuth(context);
     return Scaffold(
-      appBar: AppBar(title: Text(LocalBackendSession.staging ? 'My account' : 'Local backend workspace')),
+      appBar: AppBar(title: Text(LocalBackendSession.hosted ? 'My account' : 'Local backend workspace')),
       body: SafeArea(child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          if (!LocalBackendSession.staging) ...[
+          if (!LocalBackendSession.hosted) ...[
             const Text('Debug only · USB loopback · Verified test accounts only'),
             const SizedBox(height: 16),
             OutlinedButton(onPressed: _busy ? null : () => _run(_health), child: const Text('Check backend health')),
@@ -264,12 +264,12 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                   if (mounted) {
                     setState(() {
                       _register = false;
-                      _message = LocalBackendSession.staging ? 'Account created. Check your email and enter the verification token below.' : 'Account created. Ask the backend developer to complete test-account verification.';
+                      _message = LocalBackendSession.hosted ? 'Account created. Check your email and enter the verification token below.' : 'Account created. Ask the backend developer to complete test-account verification.';
                     });
                   }
                 } else {
                   await session.login(_email.text, _password.text);
-                  if (LocalBackendSession.staging) {
+                  if (LocalBackendSession.hosted) {
                     if (mounted) setState(() => _message = 'Signed in successfully over Railway HTTPS.');
                   } else {
                     await _load();
@@ -281,7 +281,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
             ),
             TextButton(onPressed: _busy ? null : () => setState(() => _register = !_register),
               child: Text(_register ? 'Return to login' : 'Create test account')),
-            if (LocalBackendSession.staging) ...[
+            if (LocalBackendSession.hosted) ...[
               const SizedBox(height: 20),
               const Text('Verify email'),
               TextField(controller: _token, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Verification token from email')),
@@ -308,7 +308,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
               FilledButton(onPressed: _busy ? null : () => _run(() async { await _load(); if (mounted) setState(() => _message = 'Profile updated.'); }), child: const Text('Refresh profile')),
             ] else ...[
               FilledButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Reload published examinations')),
-              if (_variants.isEmpty) const Text('No published variants loaded.'),
+              if (_variants.isEmpty) const Text('No examinations are available yet.'),
             ],
             for (final variant in _variants)
               Card(child: ListTile(
@@ -458,13 +458,13 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   Widget build(BuildContext context) {
     final user = session.user;
     if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
-    if (LocalBackendSession.staging && user == null) return _studentAuth(context);
+    if (LocalBackendSession.hosted && user == null) return _studentAuth(context);
     return Scaffold(
-      appBar: AppBar(title: Text(LocalBackendSession.staging ? 'My account' : 'Local backend workspace')),
+      appBar: AppBar(title: Text(LocalBackendSession.hosted ? 'My account' : 'Local backend workspace')),
       body: SafeArea(child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          if (!LocalBackendSession.staging) ...[
+          if (!LocalBackendSession.hosted) ...[
             const Text('Debug only · USB loopback · Verified test accounts only'),
             const SizedBox(height: 16),
             OutlinedButton(onPressed: _busy ? null : () => _run(_health), child: const Text('Check backend health')),
@@ -492,12 +492,12 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                   if (mounted) {
                     setState(() {
                       _register = false;
-                      _message = LocalBackendSession.staging ? 'Account created. Check your email and enter the verification token below.' : 'Account created. Ask the backend developer to complete test-account verification.';
+                      _message = LocalBackendSession.hosted ? 'Account created. Check your email and enter the verification token below.' : 'Account created. Ask the backend developer to complete test-account verification.';
                     });
                   }
                 } else {
                   await session.login(_email.text, _password.text);
-                  if (LocalBackendSession.staging) {
+                  if (LocalBackendSession.hosted) {
                     if (mounted) setState(() => _message = 'Signed in successfully over Railway HTTPS.');
                   } else {
                     await _load();
@@ -509,7 +509,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
             ),
             TextButton(onPressed: _busy ? null : () => setState(() => _register = !_register),
               child: Text(_register ? 'Return to login' : 'Create test account')),
-            if (LocalBackendSession.staging) ...[
+            if (LocalBackendSession.hosted) ...[
               const SizedBox(height: 20),
               const Text('Verify email'),
               TextField(controller: _token, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Verification token from email')),
@@ -531,7 +531,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
               style: Theme.of(context).textTheme.headlineSmall),
             Text('${user['email'] ?? ''}'),
             const SizedBox(height: 16),
-            if (LocalBackendSession.staging) ...[
+            if (LocalBackendSession.hosted) ...[
               const Text('Your account is ready. Learning and examinations will become available when published.'),
               FilledButton(onPressed: _busy ? null : () => _run(() async { await _load(); if (mounted) setState(() => _message = 'Profile updated.'); }), child: const Text('Refresh profile')),
             ] else ...[
