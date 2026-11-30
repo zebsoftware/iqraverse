@@ -268,7 +268,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         return;
       }
       if (_verifying) {
-        if (!RegExp(r'^[a-fA-F0-9]{64}
+        if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(_token.text.trim())) {
           setState(() => _message = 'Enter the complete verification code from your email.');
           return;
         }
