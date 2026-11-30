@@ -183,7 +183,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         onDestinationSelected: _busy ? null : _openTab,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Tests'),
+          NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Test'),
           NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
           NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
