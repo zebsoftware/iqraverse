@@ -1,12 +1,17 @@
-// Native-only candidate. Team must verify the ingress boundary on an isolated Railway service.
-// Never treat a forwarding header as proof of TLS without that verified boundary.
+// HTTPS staging review only. Trust forwarding headers solely at the reviewed,
+// isolated ingress; never use forwarded client IP for auth or rate limiting.
+import {timingSafeEqual} from 'node:crypto';
 const hostname=/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.up\.railway\.app$/;
+const hex=/^[a-f0-9]{64}$/;
+const originPattern=/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export function studentConfig(env=process.env){
- if(env.NODE_ENV!=='production'||env.RAILWAY_HEALTH_ONLY!=='0'||env.STUDENT_API_STAGE!=='native-review-v1'||env.AUTH_INGRESS_REVIEWED!=='1'||env.AUTH_LOCAL_HTTP==='1'||env.AUTH_LOCAL_NATIVE==='1')throw Error('Student review startup not authorized');
- if(!hostname.test(env.AUTH_PUBLIC_HOST||'')||!/^re_[A-Za-z0-9_-]{12,}$/.test(env.RESEND_API_KEY||'')||! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(env.AUTH_EMAIL_FROM||'')||! /^[a-f0-9]{64}$/i.test(env.AUTH_RATE_SECRET||'')||env.AUTH_RATE_SECRET===env.JWT_ACCESS_SECRET)throw Error('Student review config invalid');
+ if(env.NODE_ENV!=='production'||env.RAILWAY_HEALTH_ONLY!=='0'||!['native-review-v1','dual-review-v1'].includes(env.STUDENT_API_STAGE)||env.AUTH_INGRESS_REVIEWED!=='1'||env.AUTH_LOCAL_HTTP==='1'||env.AUTH_LOCAL_NATIVE==='1')throw Error('Student review startup not authorized');
+ if(!hostname.test(env.AUTH_PUBLIC_HOST||'')||!/^re_[A-Za-z0-9_-]{12,}$/.test(env.RESEND_API_KEY||'')||! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(env.AUTH_EMAIL_FROM||'')||!hex.test(env.AUTH_RATE_SECRET||'')||!hex.test(env.JWT_ACCESS_SECRET||'')||env.AUTH_RATE_SECRET===env.JWT_ACCESS_SECRET)throw Error('Student review config invalid');
  if(env.AUTH_PUBLIC_HOST==='iqraverse-production-c4667bc0.up.railway.app')throw Error('Review mode cannot use current production hostname');
  if(!['0','1'].includes(env.STUDENT_ASSESSMENTS_ENABLED))throw Error('Explicit assessment gate required');
- return {host:env.AUTH_PUBLIC_HOST,assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET};
+ const webEnabled=env.STUDENT_API_STAGE==='dual-review-v1';
+ if(webEnabled&&(!originPattern.test(env.AUTH_WEB_ORIGIN||'')||env.AUTH_WEB_ORIGIN==='https://'+env.AUTH_PUBLIC_HOST||!hex.test(env.AUTH_WEB_PROXY_SECRET||'')||[env.AUTH_RATE_SECRET,env.JWT_ACCESS_SECRET].includes(env.AUTH_WEB_PROXY_SECRET)))throw Error('Web proxy config invalid');
+ return {host:env.AUTH_PUBLIC_HOST,assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET,webEnabled,webOrigin:webEnabled?env.AUTH_WEB_ORIGIN:undefined,proxySecret:webEnabled?env.AUTH_WEB_PROXY_SECRET:undefined};
 }
 const id='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const routes=[
@@ -18,14 +23,28 @@ const routes=[
  ['GET',new RegExp('^/api/v1/progress/'+id+'$','i')],
  ['GET',new RegExp('^/api/v1/learning/(?:topics/'+id+'/lessons|lessons/'+id+')$','i')]
 ];
-export function nativeHeaders(h){return h&&h.origin===undefined&&h.cookie===undefined&&!Object.keys(h).some(k=>k.toLowerCase().startsWith('sec-fetch-'));}
+export function nativeHeaders(h){return h&&h.origin===undefined&&h.cookie===undefined&&h['x-iqraverse-web-proxy']===undefined&&h['x-iqraverse-csrf']===undefined&&!Object.keys(h).some(k=>k.toLowerCase().startsWith('sec-fetch-'));}
+export function requestTransport(method,h,cfg){
+ if(!h||h.host!==cfg.host||h['x-forwarded-proto']!=='https')return null;
+ if(h['x-iqraverse-client']==='native'&&nativeHeaders(h))return 'native';
+ if(!cfg.webEnabled||h['x-iqraverse-client']!=='web')return null;
+ const proof=h['x-iqraverse-web-proxy'];
+ if(typeof proof!=='string'||!hex.test(proof)||typeof cfg.proxySecret!=='string'||!hex.test(cfg.proxySecret)||!timingSafeEqual(Buffer.from(proof,'hex'),Buffer.from(cfg.proxySecret,'hex')))return null;
+ if(h.origin!==undefined&&h.origin!==cfg.webOrigin)return null;
+ if(h['sec-fetch-site']!==undefined&&!['same-origin','none'].includes(h['sec-fetch-site']))return null;
+ if(method!=='GET'&&(h.origin!==cfg.webOrigin||h['x-iqraverse-csrf']!=='1'))return null;
+ return 'web';
+}
 export function studentRoute(method,path,h,cfg){
  if(method==='GET'&&path==='/api/v1/health')return 'health';
- if(!nativeHeaders(h)||h.host!==cfg.host||h['x-forwarded-proto']!=='https')return null;
+ const kind=requestTransport(method,h,cfg);
+ if(!kind)return null;
  if(method==='POST'&&/^\/api\/v1\/auth\/(register|login|refresh|logout|verify-email|resend-verification)$/.test(path)){
-  if(h['x-iqraverse-client']!=='native'||typeof h['content-type']!=='string'||!/^application\/json(?:\s*;|$)/i.test(h['content-type']))return null;
+  if(typeof h['content-type']!=='string'||!/^application\/json(?:\s*;|$)/i.test(h['content-type']))return null;
   return 'auth';
  }
+ // Only refresh/logout consume a cookie. Proxy drops cookies on all student data routes.
+ if(h.cookie!==undefined)return null;
  if(method==='GET'&&path==='/api/v1/me')return 'student';
  if(cfg.assessments&&routes.some(([m,r])=>m===method&&r.test(path)))return 'student';
  return null;

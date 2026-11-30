@@ -10,6 +10,7 @@ const errors = {
   415: ['UNSUPPORTED_MEDIA_TYPE', 'Unsupported media type'],
   422: ['VALIDATION_ERROR', 'Invalid request'],
   429: ['RATE_LIMITED', 'Too many requests; try again later'],
+  503: ['SERVICE_UNAVAILABLE','Service temporarily unavailable'],
 };
 
 // Only explicit application error codes from existing controllers are preserved.
@@ -19,10 +20,12 @@ const applicationCodes = new Set([
   'IDEMPOTENCY_CONFLICT', 'ACTIVE_SECURE_MOCK', 'ATTEMPT_ACTIVE',
   'ATTEMPT_FINALIZED', 'CONFLICT', 'TRANSPORT_DENIED', 'EMAIL_ALREADY_EXISTS',
   'EMAIL_NOT_VERIFIED', 'INVALID_CREDENTIALS', 'ACCOUNT_DISABLED',
+  'INVALID_TOKEN', 'INVALID_SESSION', 'ACCOUNT_CONFLICT',
 ]);
 
 export function errorBody(status, response) {
   // Never send database errors, stack traces, or parser input to clients.
+  if (status === 503) return {code:'SERVICE_UNAVAILABLE',message:'Service temporarily unavailable'};
   if (status >= 500) {
     return { code: 'INTERNAL_ERROR', message: 'Internal server error' };
   }

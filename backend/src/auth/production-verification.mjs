@@ -10,10 +10,10 @@ export async function issueVerification(prisma,email,config){
   const candidate=await tx.user.findUnique({where:{email},select:{id:true}});
   if(!candidate)return null;
   await tx.$queryRaw`SELECT id FROM users WHERE id=${candidate.id}::uuid FOR UPDATE`;
-  const user=await tx.user.findFirst({where:{id:candidate.id,email,status:'active',emailVerifiedAt:null,roles:{some:{revokedAt:null,role:{name:'student'}}}},select:{id:true}});
+  const user=await tx.user.findFirst({where:{id:candidate.id,email,status:'active',emailVerifiedAt:null,roles:{some:{revokedAt:null,role:{name:'student'}},none:{revokedAt:null,role:{name:{not:'student'}}}}},select:{id:true}});
   if(!user)return null;
   const now=new Date();
-  if(await tx.verificationToken.findFirst({where:{userId:user.id,usedAt:null,createdAt:{gt:new Date(now.getTime()-60000)}},select:{id:true}}))return null;
+  if(await tx.verificationToken.findFirst({where:{userId:user.id,createdAt:{gt:new Date(now.getTime()-60000)}},select:{id:true}}))return null;
   // Invalidate previous active tokens before issuing a fresh one.
   await tx.verificationToken.updateMany({where:{userId:user.id,usedAt:null},data:{usedAt:now}});
   const token=randomBytes(32).toString('hex');

@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { StudentReviewAppModule } from './student-review-app.module.js';
-import { studentConfig, studentRoute } from './auth/student-release-policy.mjs';
+import { studentConfig, studentRoute, requestTransport } from './auth/student-release-policy.mjs';
 import { PrismaService } from './prisma/prisma.service.js';
 import { randomUUID } from 'node:crypto';
 import { localPort, errorBody } from './security/security-core.mjs';
@@ -53,6 +53,7 @@ async function bootstrap() {
       if (req.method !== 'GET' || req.path !== '/api/v1/health') {
         if (!config || !studentRoute(req.method,req.path,req.headers,config)) return res.status(403).json(errorBody(403));
         if (['POST','PUT'].includes(req.method) && req.path!=='/api/v1/health' && (Number(req.headers['content-length']||0)>0||req.headers['transfer-encoding']!==undefined) && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||'')) return res.status(415).json(errorBody(415));
+        req.studentTransport = requestTransport(req.method,req.headers,config);
         res.setHeader('Strict-Transport-Security','max-age=31536000');
         return next();
       }

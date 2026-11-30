@@ -214,7 +214,7 @@ export class AuthService {
   async login(body, transport = null) {
     this.assertTransport(transport);
     const user = await this.validateCredentials(body);
-    if (process.env.NODE_ENV === 'production' && (transport !== 'native' || user.roles.length !== 1 || user.roles[0] !== 'student')) throw this.invalidSession();
+    if (process.env.NODE_ENV === 'production' && (!['web','native'].includes(transport) || user.roles.length !== 1 || user.roles[0] !== 'student')) throw this.invalidSession();
 
     const refreshToken = randomBytes(32).toString('hex');
 
@@ -243,6 +243,8 @@ export class AuthService {
         family.id
       ),
       refreshToken,
+      transport: family.transport,
+      familyExpiresAt: family.expiresAt,
       expiresIn: ACCESS_TTL,
       user,
     };
@@ -316,7 +318,7 @@ export class AuthService {
           record.revokedAt ||
           record.expiresAt <= now ||
           !this.isActiveUser(family.user) ||
-          (process.env.NODE_ENV === 'production' && (family.transport !== 'native' || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))
+          (process.env.NODE_ENV === 'production' && (!['web','native'].includes(family.transport) || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))
         ) {
           return null;
         }
@@ -341,6 +343,8 @@ export class AuthService {
           user: this.safeUser(family.user),
           familyId: family.id,
           refreshToken: newToken,
+          transport: family.transport,
+          familyExpiresAt: family.expiresAt,
         };
       }
     );
@@ -355,6 +359,8 @@ export class AuthService {
         result.familyId
       ),
       refreshToken: result.refreshToken,
+      transport: result.transport,
+      familyExpiresAt: result.familyExpiresAt,
       expiresIn: ACCESS_TTL,
       user: result.user,
     };
@@ -402,7 +408,7 @@ export class AuthService {
       });
 
     if (!family || !this.isActiveUser(family.user) ||
-      (process.env.NODE_ENV === 'production' && (family.transport !== 'native' || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))) {
+      (process.env.NODE_ENV === 'production' && (!['web','native'].includes(family.transport) || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))) {
       throw this.invalidSession();
     }
 

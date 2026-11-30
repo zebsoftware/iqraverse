@@ -15,6 +15,9 @@ export class ExamsGuard {
       throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Access token required' });
     }
     request.auth = await this.authService.validateAccessToken(match[1]);
+    if (process.env.NODE_ENV === 'production' && (!['web','native'].includes(request.studentTransport) || request.auth.transport !== request.studentTransport)) {
+      throw new UnauthorizedException({ code:'UNAUTHENTICATED', message:'Invalid session' });
+    }
     return true;
   }
 }

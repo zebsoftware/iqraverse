@@ -1,4 +1,4 @@
-// Production auth policy candidate — NOT wired to HTTP routes.
+// Shared production session presentation policy. Route ingress is in student-release-policy.mjs.
 // trustedTls must be established by a reviewed ingress boundary, never a client header.
 // A native client header is a transport convention, not device attestation.
 // Persist transport on session families before using this policy; reject unbound legacy sessions.

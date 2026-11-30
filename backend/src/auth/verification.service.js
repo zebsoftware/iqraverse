@@ -87,8 +87,8 @@ export class VerificationService {
 
       if (verified.count !== 1) {
         throw new BadRequestException({
-          code: 'VERIFICATION_FAILED',
-          message: 'Account cannot be verified',
+          code: 'INVALID_TOKEN',
+          message: 'Invalid or expired verification token',
         });
       }
 
