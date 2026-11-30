@@ -1,4 +1,6 @@
-# Student API release candidate — native staging only
+# Student API release candidate — native and browser staging review
+
+Browser extension: see [WEB-AUTH-REVIEW.md](WEB-AUTH-REVIEW.md) for the dual-review configuration, exact proxy requirements and email contracts. Native-only mode remains available. The following original native instructions apply to native-review-v1.
 Branch review/production-auth-mock. Existing feature/backend-foundation Railway deployment must remain RAILWAY_HEALTH_ONLY=1.
 This candidate is not production approved. It rejects the current live hostname. Do not merge until the migration and security gates pass.
 

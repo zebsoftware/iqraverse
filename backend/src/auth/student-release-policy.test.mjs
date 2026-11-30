@@ -23,3 +23,54 @@ test('no local or admin routes or Swagger; assessments gated separately',()=>{
  assert.equal(studentRoute('POST','/api/v1/admin/sources',h,enabled),null);
  assert.equal(studentRoute('GET','/api/v1/attempts/not-a-uuid',h,enabled),null);
 });
+
+import {requestTransport} from './student-release-policy.mjs';
+import {refreshInput,COOKIE_OPTIONS,REFRESH_COOKIE} from './web-refresh-credential.mjs';
+import {sessionPresentation} from './production-auth-policy.mjs';
+import {errorBody} from '../security/security-core.mjs';
+const dualEnv={...env,STUDENT_API_STAGE:'dual-review-v1',AUTH_WEB_ORIGIN:'https://web.example.com',AUTH_WEB_PROXY_SECRET:'c'.repeat(64)};
+const dual=studentConfig(dualEnv);
+const w={host:dual.host,'x-forwarded-proto':'https','x-iqraverse-client':'web','x-iqraverse-web-proxy':dualEnv.AUTH_WEB_PROXY_SECRET,origin:dual.webOrigin,'x-iqraverse-csrf':'1','sec-fetch-site':'same-origin','content-type':'application/json'};
+test('dual mode requires canonical separate HTTPS web origin and independent proxy secret',()=>{
+ for(const patch of [{AUTH_WEB_ORIGIN:'http://web.example.com'},{AUTH_WEB_ORIGIN:'https://web.example.com/'},{AUTH_WEB_ORIGIN:'https://'+dual.host},{AUTH_WEB_ORIGIN:'https://web.example.com:8080'},{AUTH_WEB_PROXY_SECRET:''},{AUTH_WEB_PROXY_SECRET:dualEnv.JWT_ACCESS_SECRET},{AUTH_WEB_PROXY_SECRET:dualEnv.AUTH_RATE_SECRET}])assert.throws(()=>studentConfig({...dualEnv,...patch}));
+ assert.equal(studentRoute('POST','/api/v1/auth/login',w,cfg),null);
+});
+test('same-origin browser auth and native continue to work only through approved transport',()=>{
+ for(const op of ['register','login','refresh','logout','verify-email','resend-verification'])assert.equal(studentRoute('POST','/api/v1/auth/'+op,w,dual),'auth');
+ assert.equal(requestTransport('POST',w,dual),'web');
+ assert.equal(requestTransport('POST',h,dual),'native');
+ const {origin,...read}=w;
+ assert.equal(studentRoute('GET','/api/v1/me',read,dual),'student');
+ assert.equal(studentRoute('GET','/api/v1/exams/variants',read,dual),null);
+ assert.equal(studentRoute('GET','/api/v1/exams/variants',read,{...dual,assessments:true}),'student');
+ assert.equal(studentRoute('GET','/api/v1/me',{...read,cookie:'x=y'},dual),null);
+});
+test('deny absent/wrong proof, cross-origin, missing CSRF, unsafe edge and browser masquerading as native',()=>{
+ for(const patch of [{'x-iqraverse-web-proxy':undefined},{'x-iqraverse-web-proxy':'d'.repeat(64)},{'x-iqraverse-web-proxy':['c'.repeat(64)]},{origin:undefined},{origin:'https://evil.example.com'},{'x-iqraverse-csrf':undefined},{'x-iqraverse-csrf':'0'},{'sec-fetch-site':'cross-site'},{'sec-fetch-site':'same-site'},{'x-forwarded-proto':'https,http'},{host:'wrong.up.railway.app'},{'content-type':'text/plain'},{'x-iqraverse-client':'native'}])assert.equal(studentRoute('POST','/api/v1/auth/refresh',{...w,...patch},dual),null);
+ assert.equal(studentRoute('GET','/api/v1/me',{...h,'x-iqraverse-web-proxy':'c'.repeat(64)},dual),null);
+ assert.equal(studentRoute('OPTIONS','/api/v1/auth/login',w,dual),null);
+});
+test('refresh source is exclusive, duplicate cookies and malformed input rejected',()=>{
+ const t='a'.repeat(64),cookie=REFRESH_COOKIE+'='+t;
+ assert.equal(refreshInput('web',{},cookie),t);
+ assert.equal(refreshInput('native',{refreshToken:t},undefined),t);
+ for(const args of [['web',{refreshToken:t},cookie],['web',{},cookie+'; '+cookie],['web',{},''],['web',{},REFRESH_COOKIE+'=bad'],['web',[],cookie],['native',{refreshToken:t},cookie],['native',{},undefined],['native',{refreshToken:t,extra:true},undefined],['bad',{},cookie]])assert.equal(refreshInput(...args),null);
+});
+test('web presentation and cookie lifetime; never JSON refresh or cross-transport presentation',()=>{
+ const s={accessToken:'jwt',refreshToken:'a'.repeat(64),expiresIn:900,user:{id:'u'}};
+ const p=sessionPresentation(s,'web','web',3000);
+ assert.deepEqual(p.body,{accessToken:'jwt',expiresIn:900,user:{id:'u'}});
+ assert.equal(p.cookie.name,REFRESH_COOKIE);assert.equal(p.cookie.value,s.refreshToken);
+ assert.deepEqual(p.cookie.options,{...COOKIE_OPTIONS,maxAge:3000});
+ assert.equal(Object.hasOwn(p.cookie.options,'domain'),false);
+ assert.equal(sessionPresentation(s,'native','native',3000).body.refreshToken,s.refreshToken);
+ assert.equal(sessionPresentation(s,'native','native',3000).cookie,null);
+ assert.throws(()=>sessionPresentation(s,'web','native',3000));
+ assert.throws(()=>sessionPresentation(s,'native','web',3000));
+ assert.throws(()=>sessionPresentation(s,'web','web',0));
+});
+test('verification and delivery errors preserve safe stable codes',()=>{
+ assert.equal(errorBody(400,{code:'INVALID_TOKEN',message:'secret'}).code,'INVALID_TOKEN');
+ assert.equal(errorBody(409,{code:'ACCOUNT_CONFLICT'}).code,'ACCOUNT_CONFLICT');
+ assert.deepEqual(errorBody(503,{message:'provider secret'}),{code:'SERVICE_UNAVAILABLE',message:'Service temporarily unavailable'});
+});
