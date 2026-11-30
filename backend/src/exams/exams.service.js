@@ -45,6 +45,14 @@ export class ExamsService {
     })).sort((a, b) => rank(a.examCode) - rank(b.examCode));
   }
 
+  async listBlueprints(variantId, syllabusVersionId) {
+    if(!uuid.safeParse(variantId).success||(syllabusVersionId!==undefined&&!uuid.safeParse(syllabusVersionId).success)){
+      throw new BadRequestException({code:'VALIDATION_ERROR',message:'Invalid variant or syllabus UUID'});
+    }
+    const rows=await this.prisma.blueprint.findMany({where:{variantId,status:'published',variant:{isActive:true,exam:{isActive:true}},syllabus:{status:'published'},...(syllabusVersionId?{syllabusVersionId}:{})},include:{sections:{orderBy:{subjectId:'asc'}}},orderBy:[{code:'asc'},{version:'desc'}]});
+    return rows.map(b=>({id:b.id,name:b.name,version:b.version,syllabusVersionId:b.syllabusVersionId,durationSeconds:b.durationSeconds,isFullLength:b.isFullLength,retakeLimit:b.retakeLimit,difficultyQuotas:b.difficultyQuotas,scoringPolicy:b.scoringPolicy,integrityPolicy:b.integrityPolicy,sections:b.sections.map(s=>({subjectId:s.subjectId,quota:s.quota,formats:s.formats}))}));
+  }
+
   async listSubjects(variantId, syllabusVersionId) {
     if (!uuid.safeParse(variantId).success ||
         (syllabusVersionId !== undefined && !uuid.safeParse(syllabusVersionId).success)) {

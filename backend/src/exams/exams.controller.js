@@ -39,6 +39,11 @@ export class ExamsController {
     return this.examsService.listVariants();
   }
 
+  @Get('variants/:variantId/blueprints')
+  @Bind(Param('variantId'), Query('syllabusVersionId'))
+  listBlueprints(variantId,syllabusVersionId){
+    return this.examsService.listBlueprints(variantId,syllabusVersionId);
+  }
   @Get('variants/:variantId/subjects')
   @Bind(Param('variantId'), Query('syllabusVersionId'))
   @ApiOperation({ summary: 'List subjects and topics for a published syllabus' })
