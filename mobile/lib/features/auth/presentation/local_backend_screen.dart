@@ -22,15 +22,14 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   bool _busy = false;
   late bool _register = widget.register;
   int _tab = 0;
-  final _tabs = <int>[];
   DateTime? _lastBack;
   void _openTab(int index) {
     if (index == _tab) return;
-    setState(() { _tabs.add(_tab); _tab = index; _lastBack = null; });
+    setState(() { _tab = index; _lastBack = null; });
   }
   void _back() {
-    if (_tabs.isNotEmpty || _tab != 0) {
-      setState(() { _tab = _tabs.isEmpty ? 0 : _tabs.removeLast(); _lastBack = null; });
+    if (_tab != 0) {
+      setState(() { _tab = 0; _lastBack = null; });
       return;
     }
     final now = DateTime.now();
@@ -99,7 +98,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     );
     if (!mounted) return;
     setState(() {
-      _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0; _tabs.clear(); _lastBack = null;
+      _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0; _lastBack = null;
     });
   }
 
