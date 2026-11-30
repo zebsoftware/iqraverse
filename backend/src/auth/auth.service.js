@@ -13,9 +13,9 @@ import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const registerSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
-  password: z.string().min(8),
-  displayName: z.string().trim().min(1),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  password: z.string().min(8).max(1024),
+  displayName: z.string().trim().min(1).max(200),
 });
 
 const loginSchema = registerSchema.pick({
@@ -204,7 +204,15 @@ export class AuthService {
 
   // LOGIN AND CREATE SESSION
 
-  async login(body) {
+  // Production callers must use a reviewed transport policy and pass its result.
+  // Legacy local callers remain unchanged and get unbound sessions.
+  assertTransport(kind) {
+    if (kind !== null && !['web', 'native'].includes(kind)) throw this.invalidSession();
+    if (process.env.NODE_ENV === 'production' && kind === null) throw this.invalidSession();
+  }
+
+  async login(body, transport = null) {
+    this.assertTransport(transport);
     const user = await this.validateCredentials(body);
 
     const refreshToken = randomBytes(32).toString('hex');
@@ -217,6 +225,7 @@ export class AuthService {
       await this.prisma.authSessionFamily.create({
         data: {
           userId: user.id,
+          transport,
           expiresAt,
           sessions: {
             create: {
@@ -240,7 +249,8 @@ export class AuthService {
 
   // ROTATE REFRESH TOKEN
 
-  async refresh(refreshToken) {
+  async refresh(refreshToken, transport = null) {
+    this.assertTransport(transport);
     if (
       typeof refreshToken !== 'string' ||
       !/^[a-f0-9]{64}$/.test(refreshToken)
@@ -283,6 +293,9 @@ export class AuthService {
         const now = new Date();
         const family = record.family;
 
+        // Check the stored binding under the same family lock as rotation.
+        // A mismatch must not rotate the token or disclose which transport owns it.
+        if (family.transport !== transport) return null;
         if (family.revokedAt || family.expiresAt <= now) {
           return null;
         }
@@ -386,13 +399,15 @@ export class AuthService {
         },
       });
 
-    if (!family || !this.isActiveUser(family.user)) {
+    if (!family || !this.isActiveUser(family.user) ||
+      (process.env.NODE_ENV === 'production' && !['web', 'native'].includes(family.transport))) {
       throw this.invalidSession();
     }
 
     return {
       user: this.safeUser(family.user),
       familyId: family.id,
+      transport: family.transport,
     };
   }
 
