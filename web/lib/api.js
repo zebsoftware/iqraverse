@@ -50,6 +50,8 @@ export const api = {
   adminRecords: (token, params) => request(`/admin/nsct/records${query(params)}`, { token }),
   register: ({ displayName, email, password }) => authPost('register', { displayName, email, password }),
   login: ({ email, password }) => authPost('login', { email, password }),
+  verifyEmail: token => authPost('verify-email', { token }),
+  resendVerification: email => authPost('resend-verification', { email }),
   refresh,
   logout: (token) => authPost('logout', {}, token),
   me: token => request('/me', { token }),
