@@ -52,7 +52,7 @@ async function bootstrap() {
       // boundary assumes the public edge has been verified and private access isolated.
       if (req.method !== 'GET' || req.path !== '/api/v1/health') {
         if (!config || !studentRoute(req.method,req.path,req.headers,config)) return res.status(403).json(errorBody(403));
-        if (['POST','PUT'].includes(req.method) && req.path!=='/api/v1/health' && req.headers['content-length']!=='0' && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||'')) return res.status(415).json(errorBody(415));
+        if (['POST','PUT'].includes(req.method) && req.path!=='/api/v1/health' && (Number(req.headers['content-length']||0)>0||req.headers['transfer-encoding']!==undefined) && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||'')) return res.status(415).json(errorBody(415));
         res.setHeader('Strict-Transport-Security','max-age=31536000');
         return next();
       }

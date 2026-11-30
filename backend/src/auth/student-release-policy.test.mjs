@@ -4,7 +4,7 @@ import {studentConfig,studentRoute,nativeHeaders} from './student-release-policy
 const env={NODE_ENV:'production',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'native-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:'staging-example.up.railway.app',RESEND_API_KEY:'re_example_key_not_real',AUTH_EMAIL_FROM:'verify@example.com',AUTH_RATE_SECRET:'a'.repeat(64),JWT_ACCESS_SECRET:'b'.repeat(64),STUDENT_ASSESSMENTS_ENABLED:'0'};
 const cfg=studentConfig(env),h={host:cfg.host,'x-forwarded-proto':'https','content-type':'application/json','x-iqraverse-client':'native'};
 test('config fails closed on unsafe or missing settings',()=>{
- for(const patch of [{NODE_ENV:'development'},{RAILWAY_HEALTH_ONLY:'1'},{STUDENT_API_STAGE:''},{AUTH_INGRESS_REVIEWED:'0'},{AUTH_LOCAL_HTTP:'1'},{AUTH_LOCAL_NATIVE:'1'},{AUTH_PUBLIC_HOST:'http://host'},{RESEND_API_KEY:''},{AUTH_EMAIL_FROM:'bad'},{AUTH_RATE_SECRET:'bad'},{AUTH_RATE_SECRET:env.JWT_ACCESS_SECRET},{STUDENT_ASSESSMENTS_ENABLED:''}])assert.throws(()=>studentConfig({...env,...patch}));
+ for(const patch of [{NODE_ENV:'development'},{RAILWAY_HEALTH_ONLY:'1'},{STUDENT_API_STAGE:''},{AUTH_INGRESS_REVIEWED:'0'},{AUTH_LOCAL_HTTP:'1'},{AUTH_LOCAL_NATIVE:'1'},{AUTH_PUBLIC_HOST:'http://host'},{AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app'},{RESEND_API_KEY:''},{AUTH_EMAIL_FROM:'bad'},{AUTH_RATE_SECRET:'bad'},{AUTH_RATE_SECRET:env.JWT_ACCESS_SECRET},{STUDENT_ASSESSMENTS_ENABLED:''}])assert.throws(()=>studentConfig({...env,...patch}));
 });
 test('health exception and six native auth operations',()=>{
  assert.equal(studentRoute('GET','/api/v1/health',{},cfg),'health');

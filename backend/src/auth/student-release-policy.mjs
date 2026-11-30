@@ -4,6 +4,7 @@ const hostname=/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.up\.railway\.app$/;
 export function studentConfig(env=process.env){
  if(env.NODE_ENV!=='production'||env.RAILWAY_HEALTH_ONLY!=='0'||env.STUDENT_API_STAGE!=='native-review-v1'||env.AUTH_INGRESS_REVIEWED!=='1'||env.AUTH_LOCAL_HTTP==='1'||env.AUTH_LOCAL_NATIVE==='1')throw Error('Student review startup not authorized');
  if(!hostname.test(env.AUTH_PUBLIC_HOST||'')||!/^re_[A-Za-z0-9_-]{12,}$/.test(env.RESEND_API_KEY||'')||! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(env.AUTH_EMAIL_FROM||'')||! /^[a-f0-9]{64}$/i.test(env.AUTH_RATE_SECRET||'')||env.AUTH_RATE_SECRET===env.JWT_ACCESS_SECRET)throw Error('Student review config invalid');
+ if(env.AUTH_PUBLIC_HOST==='iqraverse-production-c4667bc0.up.railway.app')throw Error('Review mode cannot use current production hostname');
  if(!['0','1'].includes(env.STUDENT_ASSESSMENTS_ENABLED))throw Error('Explicit assessment gate required');
  return {host:env.AUTH_PUBLIC_HOST,assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET};
 }
