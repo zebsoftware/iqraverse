@@ -744,3 +744,13 @@ model CurriculumLesson {
   @@index([resourceVersionId])
   @@map("curriculum_lessons")
 }
+
+model AuthRateWindow {
+  operation String
+  identityKey String @map("identity_key")
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  attempts Int
+  @@id([operation,identityKey,windowStart])
+  @@index([windowStart])
+  @@map("auth_rate_windows")
+}

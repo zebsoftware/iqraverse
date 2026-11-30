@@ -1,32 +1,7 @@
-import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
-import {
-  LocalAuthController,
-  MeController
-} from './local-auth.controller.js';
-
-import { AuthController } from './auth.controller.js';
-import { AuthService } from './auth.service.js';
-import { VerificationService } from './verification.service.js';
-import { PrismaModule } from '../prisma/prisma.module.js';
-
-@Module({
-  imports: [
-    PrismaModule,
-    JwtModule.register({}),
-  ],
-
- controllers: [
-  AuthController,
-  LocalAuthController,
-  MeController
-],
-
-  providers: [
-    AuthService,
-    VerificationService,
-  ],
-
-  exports: [AuthService],
-})
+import {Module} from '@nestjs/common';
+import {PrismaModule} from '../prisma/prisma.module.js';
+import {AuthCoreModule} from './auth-core.module.js';
+import {AuthController} from './auth.controller.js';
+import {LocalAuthController,MeController} from './local-auth.controller.js';
+@Module({imports:[PrismaModule,AuthCoreModule],controllers:[AuthController,LocalAuthController,MeController],exports:[AuthCoreModule]})
 export class AuthModule {}

@@ -214,6 +214,7 @@ export class AuthService {
   async login(body, transport = null) {
     this.assertTransport(transport);
     const user = await this.validateCredentials(body);
+    if (process.env.NODE_ENV === 'production' && (transport !== 'native' || user.roles.length !== 1 || user.roles[0] !== 'student')) throw this.invalidSession();
 
     const refreshToken = randomBytes(32).toString('hex');
 
@@ -314,7 +315,8 @@ export class AuthService {
         if (
           record.revokedAt ||
           record.expiresAt <= now ||
-          !this.isActiveUser(family.user)
+          !this.isActiveUser(family.user) ||
+          (process.env.NODE_ENV === 'production' && (family.transport !== 'native' || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))
         ) {
           return null;
         }
@@ -400,7 +402,7 @@ export class AuthService {
       });
 
     if (!family || !this.isActiveUser(family.user) ||
-      (process.env.NODE_ENV === 'production' && !['web', 'native'].includes(family.transport))) {
+      (process.env.NODE_ENV === 'production' && (family.transport !== 'native' || family.user.roles.length !== 1 || family.user.roles[0].role.name !== 'student'))) {
       throw this.invalidSession();
     }
 
