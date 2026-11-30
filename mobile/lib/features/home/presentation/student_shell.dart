@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,16 +23,37 @@ class StudentShell extends ConsumerStatefulWidget {
 
 class _StudentShellState extends ConsumerState<StudentShell> {
   int _index = 0;
-  static const _titles = ['Home', 'Study', 'Practice', 'Courses', 'Profile'];
+  static const _titles = ['Home', 'Tests', 'Practice', 'Courses', 'Profile'];
 
-  void _open(int index) => setState(() => _index = index);
+  final _tabHistory = <int>[];
+  DateTime? _lastBack;
 
-  void _openMock(BuildContext context, Exam exam) {
+  void _open(int index) {
+    if (index == _index) return;
+    setState(() { _tabHistory.add(_index); _index = index; _lastBack = null; });
+  }
+
+  void _back() {
+    if (_tabHistory.isNotEmpty || _index != 0) {
+      setState(() { _index = _tabHistory.isEmpty ? 0 : _tabHistory.removeLast(); _lastBack = null; });
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Press back again to exit'), duration: Duration(seconds: 2)));
+  }
+
+  void _study(Exam exam) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-      appBar: AppBar(title: Text('${exam.label} mock examination')),
-      body: SafeArea(child: MockScreen(exam: exam)),
+      appBar: AppBar(title: const Text('Study syllabus')),
+      body: SafeArea(child: StudyScreen(exam: exam)),
     )));
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -82,20 +104,20 @@ class _StudentShellState extends ConsumerState<StudentShell> {
               const SizedBox(height: 8),
               const Text('Explore concepts at your own pace.'),
               const SizedBox(height: 18),
-              FilledButton(onPressed: () => _open(1), child: const Text('Explore syllabus')),
+              FilledButton(onPressed: () => _study(exam), child: const Text('Explore syllabus')),
             ]),
           ),
           const SizedBox(height: 24),
           Text('Quick actions', style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: _QuickAction(icon: Icons.menu_book_outlined, title: 'Study syllabus', subtitle: 'Browse topics', onTap: () => _open(1))),
+            Expanded(child: _QuickAction(icon: Icons.menu_book_outlined, title: 'Study syllabus', subtitle: 'Browse topics', onTap: () => _study(exam))),
             const SizedBox(width: 12),
             Expanded(child: _QuickAction(icon: Icons.quiz_outlined, title: 'Build my quiz', subtitle: 'Custom practice', onTap: () => _open(2))),
           ]),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: _QuickAction(icon: Icons.shield_outlined, title: 'Mock examination', subtitle: 'Fixed pattern · Secure', onTap: () => _openMock(context, exam))),
+            Expanded(child: _QuickAction(icon: Icons.shield_outlined, title: 'Mock examination', subtitle: 'Fixed pattern · Secure', onTap: () => _open(1))),
             const SizedBox(width: 12),
             Expanded(child: _QuickAction(icon: Icons.insights_outlined, title: 'My progress', subtitle: 'View analytics', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnalyticsScreen(exam: exam))))),
           ]),
@@ -114,7 +136,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           )),
         ],
       ),
-      StudyScreen(key: ValueKey('study-${exam.name}'), exam: exam),
+      MockScreen(key: ValueKey('mock-${exam.name}'), exam: exam),
       PracticeScreen(key: ValueKey('practice-${exam.name}'), exam: exam),
       CoursesScreen(key: ValueKey('courses-${exam.name}'), exam: exam),
       ProfileScreen(exam: exam, onChangeExam: widget.onChangeExam, onExit: () {
@@ -122,7 +144,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         context.go('/');
       }),
     ];
-    return Scaffold(
+    return PopScope(canPop: false, onPopInvokedWithResult: (didPop, result) { if (!didPop) _back(); }, child: Scaffold(
       appBar: AppBar(
         title: _index == 0
           ? Row(mainAxisSize: MainAxisSize.min, children: [
@@ -141,13 +163,13 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         onDestinationSelected: _open,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Study'),
+          NavigationDestination(icon: Icon(Icons.timer_outlined), selectedIcon: Icon(Icons.timer), label: 'Tests'),
           NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
           NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
-    );
+    ));
   }
 }
 
