@@ -55,6 +55,7 @@ export const api = {
   me: token => request('/me', { token }),
   variants: token => request('/exams/variants', { token }),
   subjects: (token, id, edition) => request(`/exams/variants/${enc(id)}/subjects${query({ syllabusVersionId: edition })}`, { token }),
+  lessons: (token, variantId, topicId, edition) => request(`/exams/variants/${enc(variantId)}/topics/${enc(topicId)}/lessons${query({ syllabusVersionId: edition })}`, { token }),
   blueprints: (token, id, edition) => request(`/exams/variants/${enc(id)}/blueprints${query({ syllabusVersionId: edition })}`, { token }),
   custom: (token, body, idempotencyKey) => request('/attempts/custom', { token, method: 'POST', body, idempotencyKey }),
   mock: (token, blueprintId, idempotencyKey) => request('/attempts/mock', { token, method: 'POST', body: { blueprintId }, idempotencyKey }),
