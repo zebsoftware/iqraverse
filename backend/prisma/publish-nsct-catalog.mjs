@@ -3,6 +3,7 @@ import {NSCT_QUOTAS} from '../src/attempts/nsct-mock-production-core.mjs';
 import {pathToFileURL} from 'node:url';
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 export async function publishCatalog(tx,{apply,email,evidence}){
+ check(typeof email==='string'&&email.trim().length>3&&typeof evidence==='string'&&evidence.trim().length>=10&&evidence.length<=500,'Explicit operator identity and review evidence required');
  await tx.$queryRaw`SELECT 1::int FROM pg_advisory_xact_lock(37123001)`;
  const s=await tx.syllabusVersion.findFirst({where:{edition:'annexure-a-v1',variant:{code:'IT_GRADUATES',exam:{code:'NSCT'}}},include:{variant:{include:{exam:true}},subjects:{include:{chapters:{include:{topics:true}}}}}});
  check(s&&['draft','published'].includes(s.status),'Canonical syllabus unavailable');

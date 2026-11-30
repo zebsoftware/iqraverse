@@ -55,6 +55,7 @@ jobs:
       - run: node prisma/test-release-db.mjs
       - run: node prisma/check-production-readiness.mjs
       - run: node prisma/test-release-http.mjs
+      - run: node prisma/test-release-http.mjs --assessments
       - name: Verify health-only server startup and public route denial
         shell: bash
         run: |
