@@ -140,10 +140,17 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
       ]);
     } else if (_tab == 1) {
       children.addAll([
-        Text('Mock examinations', style: theme.textTheme.headlineMedium),
+        Text('Full mock examination', style: theme.textTheme.headlineMedium),
         Text(name),
-        const Text('Published secure mock APIs are required to begin a real examination.'),
-        const Text('Server owns the timer, grading and violation count.'),
+        if (variant['examCode'] == 'NSCT') const Text('Planned NSCT format: 100 MCQs · 120 minutes · 10 competency areas'),
+        const SizedBox(height: 16),
+        Text('Before you begin', style: theme.textTheme.titleLarge),
+        const ListTile(leading: Icon(Icons.timer_outlined), title: Text('Server-controlled countdown'), subtitle: Text('The deadline continues during interruptions.')),
+        const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Secure examination'), subtitle: Text('Three-second grace period; the third counted violation finalizes the attempt.')),
+        const ListTile(leading: Icon(Icons.save_outlined), title: Text('Answer saving'), subtitle: Text('Only server-confirmed answers are graded.')),
+        const ListTile(leading: Icon(Icons.insights_outlined), title: Text('Results'), subtitle: Text('Overall marks and subject-wise performance after finalization.')),
+        const FilledButton(onPressed: null, child: Text('Start Test')),
+        const Text('Unavailable until the backend publishes a secure mock blueprint and implements the mock endpoints.'),
       ]);
     } else if (_tab == 2) {
       children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
