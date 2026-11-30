@@ -19,6 +19,8 @@ enum RoleName {
 }
 
 model User {
+  ownedResources Resource[] @relation("ResourceOwner")
+  reviewedResources ResourceVersion[] @relation("ResourceReviewer")
   reviewedBlueprints Blueprint[]
   auditEvents AuditEvent[]
   practiceAttempts          Attempt[]
@@ -262,6 +264,7 @@ model Chapter {
 }
 
 model Topic {
+  curriculumLessons CurriculumLesson[]
   attemptItems          AttemptItem[]
   questions             Question[]
   questionImportRecords ImportStagingRecord[]
@@ -336,6 +339,7 @@ enum ImportReviewStatus {
 }
 
 model Source {
+  resourceVersions ResourceVersion[]
   id             String             @id @default(uuid()) @db.Uuid
   code           String
   version        Int                @default(1)
@@ -689,4 +693,54 @@ model AuditEvent {
   actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
   @@index([targetType, targetId, createdAt], map: "audit_events_target_idx")
   @@map("audit_events")
+}
+
+model Resource {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique
+  ownerId String @map("owner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  owner User @relation("ResourceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  versions ResourceVersion[]
+  @@map("resources")
+}
+model ResourceVersion {
+  id String @id @default(uuid()) @db.Uuid
+  resourceId String @map("resource_id") @db.Uuid
+  sourceId String @map("source_id") @db.Uuid
+  version Int
+  title String
+  summary String
+  bodyText String @map("body_text")
+  checksum String
+  reviewStatus String @default("draft") @map("review_status")
+  indexStatus String @default("not_indexed") @map("index_status")
+  reviewedById String? @map("reviewed_by_id") @db.Uuid
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  reviewNotes String? @map("review_notes")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  reviewer User? @relation("ResourceReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  lessons CurriculumLesson[]
+  @@unique([resourceId, version])
+  @@index([sourceId, reviewStatus])
+  @@map("resource_versions")
+}
+model CurriculumLesson {
+  id String @id @default(uuid()) @db.Uuid
+  topicId String @map("topic_id") @db.Uuid
+  code String
+  version Int
+  resourceVersionId String @map("resource_version_id") @db.Uuid
+  sortOrder Int @default(0) @map("sort_order")
+  status String @default("draft")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  resourceVersion ResourceVersion @relation(fields: [resourceVersionId], references: [id], onDelete: Restrict)
+  @@unique([topicId, code, version])
+  @@index([topicId, status, sortOrder])
+  @@index([resourceVersionId])
+  @@map("curriculum_lessons")
 }

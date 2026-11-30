@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { validateBuildQuiz, selectPractice, publicItem, gradePractice } from './practice-core.mjs';
 const policy={required:false,version:'practice-v1',violationLimit:3,graceSeconds:0};
 const include={items:{orderBy:{position:'asc'},include:{answer:true}}};
-export function fail(code,message){throw Object.assign(new Error(message),{code});}
-export function uuid(x){return typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);}
+import {fail,uuid,withStudyAccess as withOwner} from '../security/study-access.mjs';
+export {fail,uuid,withOwner};
 function snapshot(i){return {...i.presentation,id:i.id,questionId:i.questionId,questionVersionId:i.questionVersionId,topicId:i.topicId,marks:Number(i.marks),correctOptionId:i.correctOptionId,explanation:i.explanation};}
 function integrity(a){return {policy:a.integrityPolicy,countedViolations:a.countedViolations,flagged:a.flagged};}
 export function attemptDto(a,now=new Date()){
@@ -16,20 +16,7 @@ export function finalizeSnapshot(a){
 export function resultDto(a){if(a.status==='active'||!a.resultSnapshot||!a.submittedAt)fail('ATTEMPT_ACTIVE','Result not available');return {...a.resultSnapshot,attemptId:a.id,variantId:a.variantId,syllabusVersionId:a.syllabusVersionId,blueprintId:a.assessment?.blueprintId??null,mode:a.mode,submittedAt:a.submittedAt,integrity:integrity(a),completionReason:a.completionReason};}
 function digest(req){return createHash('sha256').update(JSON.stringify({...req,topicIds:[...req.topicIds].sort()})).digest('hex');}
 // All practice operations serialize on owner row. Future mock creation/finalization MUST use same lock order.
-export async function withOwner(prisma,auth,fn){
- const userId=auth?.user?.id, familyId=auth?.familyId;
- if(!uuid(userId)||!uuid(familyId))fail('UNAUTHENTICATED','Access token required');
- return prisma.$transaction(async tx=>{
-  const rows=await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-  if(!rows.length)fail('UNAUTHENTICATED','Account unavailable');
-  await tx.$queryRaw`SELECT id FROM auth_session_families WHERE id = ${familyId}::uuid FOR UPDATE`;
-  const family=await tx.authSessionFamily.findFirst({where:{id:familyId,userId,revokedAt:null,expiresAt:{gt:new Date()},user:{status:'active',emailVerifiedAt:{not:null},roles:{some:{revokedAt:null}}}},select:{id:true,transport:true}});
-  if(!family||(process.env.NODE_ENV==='production'&&!['web','native'].includes(family.transport)))fail('UNAUTHENTICATED','Session unavailable');
-  // Fail closed for mock conflicts, including expired-but-unfinalized mocks; mock engine handles expiry later.
-  if(await tx.attempt.findFirst({where:{userId,mode:'mock',status:'active'},select:{id:true}}))fail('ACTIVE_SECURE_MOCK','Finish secure mock first');
-  return fn(tx,userId,familyId);
- },{timeout:15000});
-}
+
 async function owned(tx,userId,id){if(!uuid(id))fail('VALIDATION_ERROR','Invalid attempt ID');const a=await tx.attempt.findFirst({where:{id,userId,mode:'practice'},include});if(!a)fail('NOT_FOUND','Attempt not found');return a;}
 export function createPractice(prisma,auth,body,key){
  const req=validateBuildQuiz(body);
