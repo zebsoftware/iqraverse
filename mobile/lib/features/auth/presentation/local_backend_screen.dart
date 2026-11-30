@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network/local_backend_session.dart';
 import '../../curriculum/data/catalog_repository.dart';
 import '../../practice/presentation/live_practice_screen.dart';
+import '../../mock_tests/presentation/live_mock_screen.dart';
 import 'auth_screen.dart';
 
 class LocalBackendScreen extends StatefulWidget {
@@ -148,8 +149,8 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Secure examination'), subtitle: Text('Three-second grace period; the third counted violation finalizes the attempt.')),
         const ListTile(leading: Icon(Icons.save_outlined), title: Text('Answer saving'), subtitle: Text('Only server-confirmed answers are graded.')),
         const ListTile(leading: Icon(Icons.insights_outlined), title: Text('Results'), subtitle: Text('Overall marks and subject-wise performance after finalization.')),
-        const FilledButton(onPressed: null, child: Text('Start Test')),
-        const Text('Unavailable until the backend publishes a secure mock blueprint and implements the mock endpoints.'),
+        FilledButton(onPressed: _busy || variant['examCode'] != 'NSCT' ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMockScreen(session: session, variant: variant))), child: const Text('Open Test')),
+        const Text('Requires a published full mock on the connected development backend. Railway student APIs are not released.'),
       ]);
     } else if (_tab == 2) {
       children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
