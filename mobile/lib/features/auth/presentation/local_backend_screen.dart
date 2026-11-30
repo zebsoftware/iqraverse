@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/local_backend_session.dart';
@@ -21,6 +22,36 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   bool _busy = false;
   late bool _register = widget.register;
   int _tab = 0;
+  final _tabs = <int>[];
+  DateTime? _lastBack;
+  void _openTab(int index) {
+    if (index == _tab) return;
+    setState(() { _tabs.add(_tab); _tab = index; _lastBack = null; });
+  }
+  void _back() {
+    if (_tabs.isNotEmpty || _tab != 0) {
+      setState(() { _tab = _tabs.isEmpty ? 0 : _tabs.removeLast(); _lastBack = null; });
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Press back again to exit')));
+  }
+  void _study() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+      appBar: AppBar(title: const Text('Study syllabus')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        for (final subject in _subjects) Card(child: ExpansionTile(title: Text('${subject['name']}'),
+          children: [for (final topic in (subject['topics'] as List? ?? []))
+            ListTile(title: Text('${topic['name']}'), subtitle: Text('${topic['chapterName']}'))])),
+        const Text('Learning resources will appear when the resource API is available.'),
+      ])),
+    )));
+  }
   Map<String, dynamic>? _selected;
   List<Map<String, dynamic>> _subjects = [];
   bool _catalogLoaded = false;
@@ -68,7 +99,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     );
     if (!mounted) return;
     setState(() {
-      _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0;
+      _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0; _tabs.clear(); _lastBack = null;
     });
   }
 
@@ -96,31 +127,23 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
             Text('Build a strong foundation', style: theme.textTheme.titleLarge),
             const Text('Explore your published syllabus and practice at your own pace.'),
             const SizedBox(height: 12),
-            FilledButton(onPressed: () => setState(() => _tab = 1), child: const Text('Explore syllabus')),
+            FilledButton(onPressed: _study, child: const Text('Explore syllabus')),
           ],
         ))),
         Text('Quick actions', style: theme.textTheme.titleLarge),
         Card(child: ListTile(leading: const Icon(Icons.quiz_outlined), title: const Text('Build my quiz'),
           subtitle: const Text('Server practice, results and progress'), onTap: _practice)),
         Card(child: ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Mock examination'),
-          subtitle: const Text('Awaiting published secure mock APIs'), onTap: () => showDialog<void>(
-            context: context, builder: (context) => AlertDialog(
-              title: const Text('Secure mock unavailable'),
-              content: const Text('Full timed exams require the server blueprint, mock start and integrity event endpoints. No sample will be presented as a full mock.'),
-              actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
-            )))),
+          subtitle: const Text('Fixed pattern · Secure mode'), onTap: () => _openTab(1))),
         Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: const Text('My progress'),
           subtitle: const Text('Open server practice and load performance'), onTap: _practice)),
       ]);
     } else if (_tab == 1) {
       children.addAll([
-        Text('Study syllabus', style: theme.textTheme.headlineMedium),
+        Text('Mock examinations', style: theme.textTheme.headlineMedium),
         Text(name),
-        if (_subjects.isEmpty) const Text('No published subjects.'),
-        for (final subject in _subjects) Card(child: ExpansionTile(title: Text('${subject['name']}'),
-          children: [for (final topic in (subject['topics'] as List? ?? []))
-            ListTile(title: Text('${topic['name']}'), subtitle: Text('${topic['chapterName']}'))])),
-        const Text('Learning resources will appear when the resource API is available.'),
+        const Text('Published secure mock APIs are required to begin a real examination.'),
+        const Text('Server owns the timer, grading and violation count.'),
       ]);
     } else if (_tab == 2) {
       children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
@@ -146,7 +169,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         }), child: const Text('Sign out')),
       ]);
     }
-    return Scaffold(
+    return PopScope(canPop: false, onPopInvokedWithResult: (didPop, result) { if (!didPop) _back(); }, child: Scaffold(
       appBar: AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
         TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
       ]))),
@@ -157,15 +180,15 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         ...children,
       ])),
       bottomNavigationBar: NavigationBar(selectedIndex: _tab,
-        onDestinationSelected: _busy ? null : (index) => setState(() => _tab = index),
+        onDestinationSelected: _busy ? null : _openTab,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Study'),
+          NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Tests'),
           NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
           NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
         ]),
-    );
+    ));
   }
 
   @override
