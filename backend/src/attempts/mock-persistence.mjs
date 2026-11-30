@@ -113,3 +113,23 @@ export function operateMock(db,auth,id,request){
   return {value:dto(a,now)};
  }).then(unwrap);
 }
+
+// Server-side expiry independent of browser, app and session availability.
+// Multiple replicas can race safely; re-read after acquiring the same owner lock.
+export async function expireDueMocks(db,limit=50){
+ const rows=await db.$queryRaw`SELECT id,user_id AS "userId" FROM attempts WHERE mode='mock' AND status='active' AND deadline_at<=clock_timestamp() ORDER BY deadline_at LIMIT ${limit}`;
+ let completed=0,failed=0;
+ for(const row of rows){
+  try{
+   const done=await db.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM users WHERE id=${row.userId}::uuid FOR UPDATE`;
+    const a=await tx.attempt.findFirst({where:{id:row.id,userId:row.userId,mode:'mock',status:'active'},include});
+    const now=await time(tx);
+    if(!a||a.deadlineAt>now)return false;
+    await finalize(tx,a,{status:'expired',completionReason:'deadline',countedViolations:a.countedViolations,flagged:a.flagged},now);return true;
+   },{timeout:30000});
+   if(done)completed++;
+  }catch{failed++;}
+ }
+ return {completed,failed};
+}

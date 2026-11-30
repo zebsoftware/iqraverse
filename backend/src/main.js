@@ -6,6 +6,7 @@ import { StudentReviewAppModule } from './student-review-app.module.js';
 import { studentConfig, studentRoute, requestTransport } from './auth/student-release-policy.mjs';
 import { PrismaService } from './prisma/prisma.service.js';
 import { randomUUID } from 'node:crypto';
+import { expireDueMocks } from './attempts/mock-persistence.mjs';
 import { localPort, errorBody } from './security/security-core.mjs';
 import { ApiErrorFilter, installLocalSecurity, installJsonParser } from './security/local-security.js';
 
@@ -93,6 +94,13 @@ async function bootstrap() {
   }
 
   await app.listen(port, production ? '0.0.0.0' : '127.0.0.1');
+  if(config?.assessments){
+    const db=app.get(PrismaService);let running=false;
+    const tick=async()=>{if(running)return;running=true;try{const r=await expireDueMocks(db);if(r.failed)console.warn(JSON.stringify({event:'mock_expiry_failure',count:r.failed}));}catch{console.warn(JSON.stringify({event:'mock_expiry_worker_unavailable'}));}finally{running=false;}};
+    const timer=setInterval(tick,15000);timer.unref();
+    app.getHttpServer().once('close',()=>clearInterval(timer));
+    void tick();
+  }
   console.log(production ? (config?'Student review server started':'Railway health-only server started') : `Backend: http://localhost:${port}/api/v1`);
   if (!production) console.log(`Swagger: http://localhost:${port}/docs`);
 }

@@ -1,0 +1,72 @@
+name: Backend release checks
+on:
+  push:
+    branches: [review/production-auth-mock, main, feature/backend-foundation]
+    paths: ['backend/**', '.github/workflows/backend-release.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: iqraverse_ci
+          POSTGRES_PASSWORD: ci_disposable_password
+          POSTGRES_DB: iqraverse_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U iqraverse_ci -d iqraverse_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://iqraverse_ci:ci_disposable_password@127.0.0.1:5432/iqraverse_ci
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --include=dev
+      - run: npx prisma validate
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npx prisma migrate status
+      - run: node prisma/seed.mjs
+      - run: node prisma/seed-nsct.mjs
+      - run: node --test src/auth/student-release-policy.test.mjs src/auth/account-mail.test.mjs src/security/study-access.test.mjs
+      - run: |
+          node src/auth/production-auth-policy.mjs --self-test
+          node src/attempts/nsct-mock-production-core.mjs --self-test
+          node src/attempts/mock-transition.mjs --self-test
+          node prisma/manage-learning.mjs --self-test
+          node prisma/release-private-nsct.mjs --self-test
+      - run: node prisma/test-release-db.mjs
+      - run: node prisma/check-production-readiness.mjs
+      - name: Verify health-only server startup and public route denial
+        shell: bash
+        run: |
+          export NODE_ENV=production RAILWAY_HEALTH_ONLY=1 AUTH_LOCAL_HTTP=0 AUTH_LOCAL_NATIVE=0 PORT=3001
+          export JWT_ACCESS_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+          node index.js > /tmp/iqraverse-ci-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/api/v1/health; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then cat /tmp/iqraverse-ci-server.log; exit 1; fi
+            sleep 2
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/v1/health)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/api/v1/auth/register)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/docs)" = 403

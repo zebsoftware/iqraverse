@@ -8,7 +8,7 @@ test('config fails closed on unsafe or missing settings',()=>{
 });
 test('health exception and six native auth operations',()=>{
  assert.equal(studentRoute('GET','/api/v1/health',{},cfg),'health');
- for(const op of ['register','login','refresh','logout','verify-email','resend-verification'])assert.equal(studentRoute('POST','/api/v1/auth/'+op,h,cfg),'auth');
+ for(const op of ['register','login','refresh','logout','verify-email','resend-verification','forgot-password','reset-password'])assert.equal(studentRoute('POST','/api/v1/auth/'+op,h,cfg),'auth');
 });
 test('reject browser transport, wrong host, forwarding and content type',()=>{
  for(const patch of [{origin:'https://site.example'},{cookie:''},{'sec-fetch-site':'same-origin'},{host:'evil.example'},{'x-forwarded-proto':'http'},{'x-forwarded-proto':'https,http'},{'x-iqraverse-client':'web'},{'content-type':'text/plain'}])assert.equal(studentRoute('POST','/api/v1/auth/login',{...h,...patch},cfg),null);
@@ -36,7 +36,7 @@ test('dual mode requires canonical separate HTTPS web origin and independent pro
  assert.equal(studentRoute('POST','/api/v1/auth/login',w,cfg),null);
 });
 test('same-origin browser auth and native continue to work only through approved transport',()=>{
- for(const op of ['register','login','refresh','logout','verify-email','resend-verification'])assert.equal(studentRoute('POST','/api/v1/auth/'+op,w,dual),'auth');
+ for(const op of ['register','login','refresh','logout','verify-email','resend-verification','forgot-password','reset-password'])assert.equal(studentRoute('POST','/api/v1/auth/'+op,w,dual),'auth');
  assert.equal(requestTransport('POST',w,dual),'web');
  assert.equal(requestTransport('POST',h,dual),'native');
  const {origin,...read}=w;
