@@ -23,7 +23,7 @@ class StudentShell extends ConsumerStatefulWidget {
 
 class _StudentShellState extends ConsumerState<StudentShell> {
   int _index = 0;
-  static const _titles = ['Home', 'Tests', 'Practice', 'Courses', 'Profile'];
+  static const _titles = ['Home', 'Test', 'Practice', 'Courses', 'Profile'];
 
   final _tabHistory = <int>[];
   DateTime? _lastBack;
@@ -163,7 +163,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         onDestinationSelected: _open,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.timer_outlined), selectedIcon: Icon(Icons.timer), label: 'Tests'),
+          NavigationDestination(icon: Icon(Icons.timer_outlined), selectedIcon: Icon(Icons.timer), label: 'Test'),
           NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
           NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
