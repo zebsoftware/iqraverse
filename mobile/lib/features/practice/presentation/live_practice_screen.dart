@@ -16,6 +16,9 @@ class LivePracticeScreen extends StatefulWidget {
 class _LivePracticeScreenState extends State<LivePracticeScreen> {
   late final _repository = LivePracticeRepository(widget.session);
   final _topics = <String>{};
+  String? _subjectId;
+  String? _topicId;
+  List<Map> get _visibleTopics => _subjects.where((s) => s['id'] == _subjectId).expand((s) => (s['topics'] as List? ?? []).whereType<Map>()).toList();
   List<Map<String, dynamic>> _subjects = [];
   Map<String, dynamic>? _attempt;
   Map<String, dynamic>? _result;
@@ -136,23 +139,36 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
           ] else ...[
             Text('Published curriculum', style: Theme.of(context).textTheme.headlineSmall),
             if (_subjects.isEmpty && !_busy) const Text('No published subjects loaded.'),
-            for (final subject in _subjects)
-              ExpansionTile(title: Text('${subject['name']}'), children: [
-                for (final topic in (subject['topics'] as List? ?? []))
-                  CheckboxListTile(
-                    title: Text('${topic['name']}'),
-                    subtitle: Text('${topic['chapterName']}'),
-                    value: _topics.contains(topic['id']),
-                    onChanged: !_nsct || _busy ? null : (value) => setState(() {
-                      _key = null;
-                      if (value == true) {
-                        _topics.add(topic['id'] as String);
-                      } else {
-                        _topics.remove(topic['id']);
-                      }
-                    }),
-                  ),
-              ]),
+            DropdownButtonFormField<String>(
+              initialValue: _subjectId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Subject'),
+              items: [for (final subject in _subjects)
+                DropdownMenuItem(value: subject['id'] as String, child: Text('${subject['name']}', overflow: TextOverflow.ellipsis))],
+              onChanged: !_nsct || _busy ? null : (id) => setState(() {
+                _subjectId = id; _topicId = null; _topics.clear(); _key = null;
+                _topics.addAll(_visibleTopics.map((t) => t['id'] as String));
+              }),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey(_subjectId),
+              initialValue: _topicId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Topic'),
+              hint: const Text('All topics in subject'),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('All topics in subject')),
+                for (final topic in _visibleTopics)
+                  DropdownMenuItem(value: topic['id'] as String, child: Text('${topic['name']}', overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: !_nsct || _busy || _subjectId == null ? null : (id) => setState(() {
+                _topicId = id; _key = null; _topics.clear();
+                if (id == null || id.isEmpty) {
+                  _topics.addAll(_visibleTopics.map((t) => t['id'] as String));
+                } else { _topics.add(id); }
+              }),
+            ),
             if (_nsct) ...[
               const Text('Difficulty'),
               Wrap(spacing: 8, children: [
