@@ -120,8 +120,11 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
       _violations = (reply['integrity'] as Map?)?['countedViolations'] as int? ?? _violations;
       if (reply['status'] != 'active') { await _fetchResult(); return; }
     }
-    if (!_finalized) await _apply(await _repo.resume(_id!));
-    else if (_result == null) await _fetchResult();
+    if (!_finalized) {
+      await _apply(await _repo.resume(_id!));
+    } else if (_result == null) {
+      await _fetchResult();
+    }
   }
 
   @override
