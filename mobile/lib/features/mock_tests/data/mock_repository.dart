@@ -7,6 +7,11 @@ class MockRepository {
 
   final Dio _client;
 
+  Future<List<Map<String, dynamic>>> blueprints(String variantId, String syllabusId) async {
+    final response = await _client.get<List<dynamic>>('exams/variants/${Uri.encodeComponent(variantId)}/blueprints', queryParameters: {'syllabusVersionId': syllabusId});
+    return (response.data ?? []).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
   Future<Map<String, dynamic>> start(
     String blueprintId,
     String idempotencyKey,
