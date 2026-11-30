@@ -1,0 +1,57 @@
+// Real NestJS HTTP controllers and PostgreSQL, simulated provider and reviewed-edge headers.
+// No public listener or TLS trust claim; this runs only in an isolated CI runner.
+import 'dotenv/config';
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import http from 'node:http';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+const u=new URL(process.env.DATABASE_URL||'http://invalid');
+assert.ok(process.env.CI==='true'&&['localhost','127.0.0.1'].includes(u.hostname)&&u.pathname==='/iqraverse_ci'&&!u.search,'CI database required');
+const port=3017,host='ci-isolated.up.railway.app',webOrigin='https://web.example.invalid',proxy=randomBytes(32).toString('hex');
+const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex')};
+const child=fork(fileURLToPath(new URL('./ci-http-child.cjs',import.meta.url)),[],{env,stdio:['ignore','inherit','inherit','ipc']});
+const mail=new Map();child.on('message',m=>{if(m?.type==='ci-mail')mail.set(m.purpose,m.token);});
+const native={'X-IqraVerse-Client':'native'};
+const web={'X-IqraVerse-Client':'web','X-IqraVerse-Web-Proxy':proxy,Origin:webOrigin,'X-IqraVerse-CSRF':'1','Sec-Fetch-Site':'same-origin'};
+async function request(path,expected,method='GET',body,access,headers=native){
+ const payload=body===undefined?undefined:JSON.stringify(body);
+ const r=await new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port,path:'/api/v1'+path,method,headers:{Host:host,'X-Forwarded-Proto':'https',...headers,...(access?{Authorization:'Bearer '+access}:{}),...(payload===undefined?{}:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)})}},res=>{let data='';res.setEncoding('utf8');res.on('data',c=>{data+=c;if(data.length>2e6)res.destroy(Error('Oversized response'));});res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,data}));});
+  req.on('error',reject);req.setTimeout(20000,()=>req.destroy(Error('Timeout')));req.end(payload);
+ });
+ if(expected!==null)assert.equal(r.status,expected,method+' '+path+' returned '+r.status);
+ return {status:r.status,headers:r.headers,body:JSON.parse(r.data)};
+}
+const email='ci-'+randomUUID()+'@example.invalid',password=randomBytes(20).toString('hex'),newPassword=randomBytes(20).toString('hex');
+async function token(purpose){for(let i=0;i<20;i++){if(mail.has(purpose))return mail.get(purpose);await delay(100);}throw Error('Mock email missing');}
+try{
+ let ready=false;
+ for(let i=0;i<30;i++){if(child.exitCode!==null)throw Error('Server exited');try{if((await request('/health',null)).status===200){ready=true;break;}}catch{}await delay(1000);}
+ assert.ok(ready,'CI server did not start');
+ await request('/me',401);await request('/admin/sources',403);await request('/exams/variants',403);
+ await request('/auth/register',403,'POST',{email,password,displayName:'CI student'},undefined,{...native,Origin:webOrigin});
+ const reg=await request('/auth/register',201,'POST',{email,password,displayName:'CI student'});assert.deepEqual(reg.body.roles,['student']);assert.equal(reg.body.email,email);
+ await request('/auth/login',401,'POST',{email,password});
+ const verify=await token('verify');await request('/auth/verify-email',200,'POST',{token:verify});await request('/auth/verify-email',400,'POST',{token:verify});
+ const s=(await request('/auth/login',200,'POST',{email,password})).body;assert.match(s.refreshToken,/^[a-f0-9]{64}$/);assert.ok(s.accessToken);
+ assert.equal((await request('/me',200,'GET',undefined,s.accessToken)).body.email,email);
+ const rotated=(await request('/auth/refresh',200,'POST',{refreshToken:s.refreshToken})).body;
+ await request('/auth/refresh',401,'POST',{refreshToken:s.refreshToken});
+ await request('/me',401,'GET',undefined,rotated.accessToken);
+ const next=(await request('/auth/login',200,'POST',{email,password})).body;
+ const ws=await request('/auth/login',200,'POST',{email,password},undefined,web);
+ assert.ok(ws.body.accessToken&&!Object.hasOwn(ws.body,'refreshToken'));const cookie=ws.headers['set-cookie']?.[0];assert.ok(cookie&&/HttpOnly/i.test(cookie)&&/Secure/i.test(cookie)&&/SameSite=Strict/i.test(cookie));const cookieValue=cookie.split(';')[0];
+ await request('/me',401,'GET',undefined,ws.body.accessToken);
+ const wrefresh=await request('/auth/refresh',200,'POST',{},undefined,{...web,Cookie:cookieValue});assert.ok(!Object.hasOwn(wrefresh.body,'refreshToken'));
+ await request('/auth/forgot-password',200,'POST',{email});
+ const reset=await token('reset');await request('/auth/reset-password',200,'POST',{token:reset,password:newPassword});await request('/auth/reset-password',400,'POST',{token:reset,password:newPassword});
+ await request('/me',401,'GET',undefined,next.accessToken);
+ await request('/auth/refresh',401,'POST',{refreshToken:next.refreshToken});
+ await request('/auth/login',401,'POST',{email,password});
+ const final=(await request('/auth/login',200,'POST',{email,password:newPassword})).body;
+ await request('/auth/logout',200,'POST',{refreshToken:final.refreshToken},final.accessToken);
+ await request('/me',401,'GET',undefined,final.accessToken);
+ console.log('PASS HTTP: registration, simulated email, verify, native/web login, transport isolation, cookie rotation, refresh replay, recovery and logout');
+}finally{child.kill('SIGTERM');}
