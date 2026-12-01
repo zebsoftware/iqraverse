@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: mobile-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   android:
@@ -39,30 +39,6 @@ jobs:
         continue-on-error: true
       - run: flutter analyze
       - run: flutter test
-      - name: Build hosted health and offline preview APK
-        run: flutter build apk --debug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iqraverse-hosted-health-apk
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-      - name: Build local backend integration APK
-        run: flutter build apk --debug --dart-define=IQRA_LOCAL_BACKEND=true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iqraverse-local-dev-apk
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-      - name: Build Railway staging authentication APK
-        run: flutter build apk --debug --dart-define=IQRA_STAGING_BACKEND=true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iqraverse-staging-auth-apk
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
       - name: Build production-connected Android APK
         run: flutter build apk --debug --dart-define=IQRA_PRODUCTION_BACKEND=true
       - uses: actions/upload-artifact@v4
