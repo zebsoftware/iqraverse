@@ -76,3 +76,140 @@
 .examUX{display:grid;gap:12px;min-width:0}.examUXHeader,.examUXStatus{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.examUXHeader h2{font-size:clamp(23px,3vw,32px);margin-top:6px}.examUXCount{font-size:13px;color:var(--muted)}.examUX .mockClock{border:1px solid #986b52;padding:4px 12px;border-radius:10px;font-size:clamp(22px,3vw,30px)}.examUXProgress{height:7px;border-radius:20px;background:#293440;overflow:hidden}.examUXProgress i{display:block;background:var(--green);height:100%}.examUXNotice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#201d20;border:1px solid #644b3f;border-radius:12px;padding:10px 14px}.examUXNotice strong{color:var(--accent);font-size:14px}.examUXNotice small{flex:1;min-width:150px}.examUXNotice .button{padding:5px 10px}.examUXGrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:14px;align-items:start}.examUXGrid .panel{padding:clamp(15px,2vw,24px);margin:0}.examUXQuestion .eyebrow{margin-bottom:6px}.examUXQuestion .question{margin:8px 0 16px;font-size:clamp(19px,2vw,25px);overflow-wrap:anywhere}.examUXOptions{display:grid;gap:8px;margin-bottom:12px}.examUXOptions .option{margin:0;padding:9px 12px;min-height:48px}.examUXOptions .option span{min-width:0;overflow-wrap:anywhere}.examUXNavigator h3{margin:0;font-size:17px}.examUXPages{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:6px;margin:12px 0}.examUXPages button{border:1px solid var(--line);border-radius:7px;background:#10161e;padding:6px 3px;font-size:12px}.examUXPages button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}.examUX .questionNav{grid-template-columns:repeat(5,minmax(0,1fr));max-height:none;overflow:visible;margin:8px 0 12px;gap:6px}.examUX .questionNav button{min-height:34px;padding:5px 2px}.examUX .questionNav .current{outline:1px solid var(--accent);outline-offset:1px}.examUXLegend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted)}.examUXLegend span{display:flex;gap:5px;align-items:center}.examUXLegend i{width:12px;height:12px;border:1px solid var(--line);border-radius:3px;background:#10161e}.examUXLegend .saved{background:#23443a;border-color:var(--green)}.examUXLegend .current{border-color:var(--accent)}.examUXActions{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;background:#161b22;padding:12px 16px}.examUXSubmit{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.examUXSubmit .button{border-color:var(--accent);color:var(--accent)}.examUXGate{max-width:850px;width:100%;margin:14px auto!important;padding:clamp(20px,4vw,44px);text-align:center;display:grid;justify-items:center;gap:14px;border-color:#97634b;background:radial-gradient(ellipse at top,#3a2825,transparent 75%),var(--panel)}.examUXGate h2{font-size:clamp(25px,3vw,38px)}.examUXGate p{margin:0;max-width:580px}.examUXGate .examUXNotice{width:100%;display:grid}.examUXShield{font-weight:800;color:var(--accent);border:2px solid var(--accent);border-radius:18px;width:56px;height:56px;display:grid;place-items:center;font-size:32px}.examUXGate>.button{min-width:min(100%,240px)}.examUXReviewStats{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(100%,440px)}.examUXReviewStats>div{border:1px solid var(--line);background:#10161e;border-radius:12px;padding:12px}.examUXReviewStats strong{font-size:30px;color:var(--accent)}.examUXFinal{background:#f0ad8a!important;border-color:#f0ad8a!important}.examUXFoot{text-align:center;font-size:11px}.perfCard{background:linear-gradient(145deg,#1a222c,#141b23);border-color:#35414e}.perfStat{border-radius:14px;background:#111922;border-top:2px solid #5f8c79;padding:16px}.perfStat strong{font-variant-numeric:tabular-nums}.perfResult{border-color:#805d48}.perfResult .perfHead{padding-bottom:12px;border-bottom:1px solid var(--line)}.perfResult .perfRing{width:120px;height:120px}.perfResult .perfRing strong{width:94px;height:94px}.perfRevisionTitle{display:flex;align-items:center;gap:12px;border:1px solid #805d48;border-radius:12px;padding:14px;background:#ed986e0c}.perfRevisionTitle>span{font-size:25px;color:var(--accent)}.perfSubject{padding:0;overflow:hidden;background:#161e27}.perfSubject summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 20px;cursor:pointer;list-style:none}.perfSubject summary::-webkit-details-marker{display:none}.perfSubject summary h3{margin:0;font-size:17px}.perfSubject summary::after{content:'+';color:var(--accent);font-size:22px}.perfSubject[open] summary::after{content:'−'}.perfSubject summary>div{flex:1;min-width:0}.perfSubjectRows{padding:0 18px 12px;border-top:1px solid var(--line)}.perfTopicNew{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(75px,.8fr) minmax(90px,auto);gap:12px;align-items:center;padding:13px 6px}.perfTopicNew:last-child{border-bottom:0}.perfTopicMeter strong{font-variant-numeric:tabular-nums}.perfTopicBadge{font-size:11px;text-align:center;padding:5px 8px;border-radius:7px;border:1px solid #45505e;color:var(--muted)}.perfTopicBadge.weak{color:var(--accent);border-color:#97634b}.perfTopicBadge.not_weak{color:var(--green);border-color:#527c66}.perfAnswerReview .perfReview{background:#111922}.perfAnswerReview .perfReviewStatus{font-weight:700}
 @media(max-width:780px){.examUXGrid{grid-template-columns:1fr}.examUX .questionNav{grid-template-columns:repeat(5,minmax(0,1fr))}.examUXActions{align-items:stretch}.examUXSubmit{width:100%;justify-content:space-between}.perfTopicNew{grid-template-columns:minmax(0,1fr) 90px}.perfTopicBadge{justify-self:start}.perfSubject summary{padding:14px}.perfSubjectRows{padding-inline:10px}}
 @media(max-height:780px) and (min-width:781px){.examUX{gap:9px}.mockLocked .workspace{padding:12px 20px}.examUXGrid .panel{padding:14px 18px}.examUXOptions .option{min-height:42px;padding:6px 10px}.examUXQuestion .question{margin:6px 0 12px}.examUX .questionNav button{min-height:30px}.examUXActions{padding:8px 12px}}
+
+
+/* NSCT exam fit and deterrence v2 — active exam only; no server policy changes. */
+.mockLocked .workspace:has(>.examUX){width:100%;max-width:1260px;padding:12px clamp(12px,2vw,24px)}
+.examUX{gap:9px;line-height:1.4}
+.examUXHeader h2{font-size:clamp(20px,2.2vw,27px);margin-top:4px}
+.examUX .mockClock{font-size:clamp(21px,2.4vw,27px);padding:4px 10px}
+.examUXProgress{height:5px}
+.examUXNotice{padding:7px 10px;gap:6px 10px}
+.examUXNotice strong{font-size:13px}
+.examUXGrid{grid-template-columns:minmax(0,1.8fr) minmax(240px,1fr);gap:12px}
+.mockLocked .workspace .examUXGrid>.panel{margin:0;padding:14px 16px;min-width:0}
+.examUXQuestion{position:relative;isolation:isolate;overflow:hidden}
+.examUXQuestion>.examTrace{position:absolute;inset:0;z-index:2;pointer-events:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;justify-items:center;overflow:hidden;opacity:.11;color:var(--text);font-size:10px;letter-spacing:.08em;user-select:none}
+.examTrace span{transform:rotate(-18deg);white-space:nowrap;font-weight:700}
+.examUXQuestion .eyebrow{margin:0 0 4px}
+.examUXQuestion .question{font-size:clamp(18px,1.7vw,22px);line-height:1.35;margin:5px 0 12px}
+.examUXOptions{gap:6px;margin-bottom:8px}
+.examUXOptions .option{min-height:42px;padding:6px 10px;gap:9px;font-size:14px;line-height:1.4}
+.examUXOptions .option b{width:27px;height:27px;font-size:13px}
+.examUXNavigator h3{font-size:16px}
+.examUXPages{margin:8px 0;gap:5px}
+.examUXPages button{padding:5px 2px;font-size:11px;min-height:30px}
+.examUX .questionNav{margin:7px 0 9px;gap:5px}
+.examUX .questionNav button{min-height:32px;padding:4px 2px}
+.examUXActions{padding:8px 12px;gap:8px}
+.examUXActions .button{padding:8px 12px}
+.examUXSubmit{gap:8px}
+.examUXFoot{font-size:11px;line-height:1.35}
+.examUX[data-active=true]{user-select:none;-webkit-user-select:none}
+.examUXGate{margin:6px auto!important;padding:clamp(14px,2.5vw,28px);gap:10px}
+@media(max-width:780px){.examUXGrid{grid-template-columns:1fr}.examUXActions .actions{width:100%}.examUXSubmit{width:100%}.examUXHeader{align-items:flex-start}.examUXStatus{gap:6px}}
+@media(max-height:740px) and (min-width:781px){.mockLocked .workspace:has(>.examUX){padding-block:8px}.examUX{gap:7px}.mockLocked .workspace .examUXGrid>.panel{padding:11px 14px}.examUXOptions .option{min-height:39px}.examUX .questionNav button{min-height:29px}.examUXGate{gap:8px;padding:16px}.examUXReviewStats>div{padding:8px}}
+@media print{body:has(.examUX[data-active=true]) .mockLocked{display:none!important}body:has(.examUX[data-active=true])::before{content:'Printing is disabled during an active IqraVerse exam.';display:block;color:#000;padding:20px}}
+
+/* NSCT full viewport layout v3 */
+@media (min-width:781px) and (min-height:600px){
+.mockLocked .workspace:has(>.examUX){width:100%;max-width:1440px;padding:16px 24px}
+.examUX[data-active=true]{display:flex;flex-direction:column;min-height:calc(100dvh - 32px);gap:12px}
+.examUXHeader{flex-shrink:0}
+.examUXHeader h2{font-size:30px}
+.examUXGrid{flex:1;align-items:stretch;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px}
+.mockLocked .workspace .examUXGrid>.panel{padding:20px;margin:0}
+.examUXQuestion,.examUXNavigator{display:flex;flex-direction:column;min-width:0}
+.examUXQuestion .question{font-size:24px;line-height:1.4;margin:12px 0 20px}
+.examUXOptions{flex:1;display:grid;grid-auto-rows:minmax(48px,1fr);gap:12px;margin-bottom:14px}
+.examUXOptions .option{min-height:48px;padding:12px 16px;font-size:16px}
+.examUXNavigator h3{font-size:19px}
+.examUXPages{margin:14px 0;gap:8px}
+.examUXPages button{min-height:36px;font-size:12px}
+.examUX .questionNav{flex:1;grid-auto-rows:minmax(34px,1fr);gap:8px;margin:10px 0 16px}
+.examUX .questionNav button{font-size:14px;min-height:34px}
+.examUXActions{flex-shrink:0;padding:12px 16px}
+.examUXActions .button{padding:11px 18px}
+.examUXFoot{flex-shrink:0;padding:2px 0;font-size:11px}
+}
+
+/* NSCT Learning Hub study workspace v1 */
+.learningStudyWorkspace{display:grid;gap:16px;min-width:0}
+.learningStudyWorkspace .panel{margin:0;min-width:0}
+.learningHero{display:flex;justify-content:space-between;align-items:center;gap:20px;background:radial-gradient(ellipse at right,#30463f,transparent 72%),var(--panel);border-color:#42534d}
+.learningHero h3{font-size:clamp(22px,2.5vw,32px);margin:8px 0 4px;line-height:1.2}.learningHero p{margin:0;max-width:54ch}
+.learningCatalogStats{display:flex;gap:10px;flex-shrink:0}.learningCatalogStats>div{border:1px solid #50635e;background:#10161e99;border-radius:10px;padding:10px 16px;min-width:96px}.learningCatalogStats strong{display:block;font-size:26px;color:var(--green);line-height:1.2;font-variant-numeric:tabular-nums}
+.learningFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr) auto;align-items:end;gap:12px;padding:14px 18px}.learningFilters .field{margin:0}.learningFilters>.button{white-space:nowrap}
+.learningStudyGrid{display:grid;grid-template-columns:minmax(230px,.85fr) minmax(0,1.65fr);align-items:start;gap:16px}.learningStudyWorkspace .learningTopicPanel,.learningStudyWorkspace .learningReader{margin:0;padding:18px}.learningTopicPanel>.between h3{margin:0}.learningTopicPanel .learningTopics{max-height:min(66vh,700px);min-height:12rem;margin-top:12px;padding-right:8px;scrollbar-gutter:stable}.learningTopicGroup{padding:10px 0 6px;border-top:1px solid var(--line)}.learningTopicGroup>small{color:var(--accent);font-size:11px}.learningTopicGroup h4{margin:2px 0 7px;font-size:14px;overflow-wrap:anywhere}.learningTopicGroup .listButton{padding:9px 10px;border:1px solid transparent;border-radius:7px;font-size:13px;line-height:1.4;gap:8px}.learningTopicGroup .listButton.active{border-color:#92644b;background:#ed986e14}.learningTopicGroup .listButton:hover{background:#ffffff08}
+.learningReader{min-height:340px;display:grid;align-content:start;gap:14px}.learningReaderHead h2{font-size:clamp(24px,2.6vw,34px);margin:6px 0 14px;overflow-wrap:anywhere}.learningReaderHead{padding-bottom:14px;border-bottom:1px solid var(--line)}.learningReaderEmpty{min-height:290px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px}.learningReaderEmpty h2{font-size:24px}.learningReaderEmpty p{max-width:45ch;margin:0}.learningLessonCount{margin:0;font-size:12px;font-weight:700}.learningReader .learningLesson{border:1px solid var(--line);border-radius:12px;background:#10161e;padding:16px;margin:0}.learningReader .learningLesson h3{margin:10px 0 4px;overflow-wrap:anywhere}.learningReader .learningBody{font-size:16px;line-height:1.85;max-width:74ch;padding:14px 0;border-top:1px solid var(--line);margin-bottom:0}.learningAttribution{padding:12px;border-left:3px solid var(--green);background:#95dbb70a;overflow-wrap:anywhere;font-size:12px}.learningTopicNavigation{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:1150px){.learningFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.learningFilters>.button{justify-self:start}.learningStudyGrid{grid-template-columns:minmax(210px,.85fr) minmax(0,1.35fr)}}
+@media(max-width:760px){.learningHero{flex-wrap:wrap;padding:16px}.learningFilters,.learningStudyGrid{grid-template-columns:1fr}.learningTopicPanel .learningTopics{max-height:32vh;min-height:0}.learningCatalogStats{flex-wrap:wrap}.learningReader{min-height:250px}.learningReaderEmpty{min-height:210px}}
+
+/* NSCT practice workspace v1 */
+.practiceUX{display:grid;gap:16px;min-width:0}.practiceHero{display:flex;justify-content:space-between;align-items:center;gap:20px;background:radial-gradient(ellipse at 100% 0,#344a42,transparent 75%),var(--panel)}.practiceHero h2{margin:10px 0;font-size:clamp(24px,3vw,34px)}.practiceHero p{max-width:650px;margin:0}.practiceHeroBadge,.practiceSaved{border:1px solid var(--line);border-radius:12px;padding:12px 18px;text-align:center;color:var(--green);font-size:20px;font-weight:750;flex:none}.practiceBuilderGrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:16px;align-items:start}.workspace .practiceBuilderGrid>.panel{margin:0}.practiceConfig .formGrid{margin:0;gap:0 14px}.practicePresets{display:flex;gap:8px;flex-wrap:wrap}.practicePresets button{background:#10161e;border:1px solid var(--line);border-radius:7px;padding:8px 14px;min-width:48px}.practicePresets button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.practiceSummary dl{margin:8px 0 16px}.practiceSummary dl>div{display:flex;gap:12px;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0}.practiceSummary dt{color:var(--muted);font-size:13px}.practiceSummary dd{margin:0;text-align:right;overflow-wrap:anywhere;max-width:60%;font-weight:650}.practiceSummary>.button{width:100%;margin-top:12px}.practiceUX .questionNav{grid-template-columns:repeat(5,minmax(0,1fr));max-height:none;overflow:visible}.practiceQuizGrid{align-items:stretch}.practiceQuizGrid .questionNav button{min-height:36px}.practiceQuizGrid .examUXQuestion{display:flex;flex-direction:column}.practiceQuizGrid .examUXOptions{flex:1}.practiceQuizGrid .option{min-height:48px}.practiceUX .examUXActions{margin:0}.practiceUX.assessment{padding:24px;max-width:1320px}.practiceSaved strong{display:block;font-variant-numeric:tabular-nums}.practiceUX .examUXSubmit .button{color:var(--accent)}@media(max-width:850px){.practiceBuilderGrid,.practiceQuizGrid{grid-template-columns:1fr}.practiceHero{align-items:flex-start;flex-wrap:wrap}}
+
+
+/* NSCT practice and report viewport polish v1 */
+/* Scope the viewport lock to active practice only; mock and result pages are untouched. */
+.practiceUX.assessment{width:100%;max-width:1440px;padding:16px 24px;gap:10px;min-width:0}
+.practiceUX.assessment .examUXHeader h2{font-size:clamp(22px,2.5vw,29px);margin-top:4px}
+.practiceUX.assessment .practiceSaved{padding:6px 14px;font-size:19px;line-height:1.3}
+.practiceUX.assessment .examUXProgress{height:5px}
+.practiceUX.assessment .practiceQuizGrid{grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:14px;align-items:stretch}
+.practiceUX.assessment .practiceQuizGrid>.panel{margin:0;padding:16px 18px;min-width:0}
+.practiceUX.assessment .examUXQuestion .eyebrow{margin:0 0 4px}
+.practiceUX.assessment .examUXQuestion .question{font-size:clamp(19px,2vw,24px);line-height:1.35;margin:6px 0 12px}
+.practiceUX.assessment .examUXOptions{gap:8px;margin:0 0 9px}
+.practiceUX.assessment .examUXOptions .option{min-height:42px;padding:7px 10px;font-size:15px;line-height:1.4}
+.practiceUX.assessment .examUXOptions .option b{width:27px;height:27px}
+.practiceUX.assessment .examUXNavigator h3{font-size:17px}
+.practiceUX.assessment .examUXPages{margin:9px 0;gap:6px}
+.practiceUX.assessment .questionNav{margin:6px 0 10px;gap:6px}
+.practiceUX.assessment .questionNav button{min-height:31px;padding:4px 2px}
+.practiceUX.assessment .examUXActions{padding:8px 12px;gap:8px}
+.practiceUX.assessment .examUXActions .button{padding:8px 14px}
+.practiceUX.assessment .examUXFoot{font-size:11px;line-height:1.3}
+@media(min-width:851px) and (min-height:550px){
+  #__next:has(.practiceUX.assessment),body:has(>div>main.practiceUX.assessment){min-height:100dvh}
+  div:has(>main.practiceUX.assessment){display:flex;flex-direction:column;height:100dvh;min-width:0}
+  div:has(>main.practiceUX.assessment)>footer{display:none}
+  div:has(>main.practiceUX.assessment)>.top{flex:none;padding:8px 24px;gap:10px}
+  div:has(>main.practiceUX.assessment)>.top .mark{width:31px;height:31px;border-radius:9px;font-size:20px}
+  div:has(>main.practiceUX.assessment)>.top .brand{font-size:22px}
+  div:has(>main.practiceUX.assessment)>.top .button{padding:7px 10px;font-size:12px}
+  div:has(>main.practiceUX.assessment)>.globalNotice{flex:none;width:calc(100% - 48px);margin:4px auto;padding:5px 10px;font-size:12px;max-height:80px;overflow:auto}
+  div:has(>main.practiceUX.assessment)>.practiceUX.assessment{flex:1;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:9px;padding-block:10px}
+  .practiceUX.assessment .practiceQuizGrid{min-height:0}
+  .practiceUX.assessment .practiceQuizGrid>.panel{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+  .practiceUX.assessment .examUXQuestion{display:flex;flex-direction:column}
+  .practiceUX.assessment .examUXQuestion>*{flex-shrink:0}
+  .practiceUX.assessment .examUXQuestion .examUXOptions{flex:1 0 auto;display:grid;grid-auto-rows:minmax(42px,1fr)}
+  .practiceUX.assessment .examUXOptions .option{height:100%}
+  .practiceUX.assessment .examUXNavigator{display:flex;flex-direction:column}
+  .practiceUX.assessment .examUXNavigator>*{flex-shrink:0}
+  .practiceUX.assessment .questionNav{grid-auto-rows:minmax(31px,auto)}
+}
+@media(max-height:660px) and (min-width:851px){.practiceUX.assessment .practiceQuizGrid>.panel{padding:11px 14px}.practiceUX.assessment .examUXOptions .option{min-height:37px;padding:5px 8px}.practiceUX.assessment .examUXOptions{gap:6px}.practiceUX.assessment .examUXQuestion .examUXOptions{grid-auto-rows:minmax(37px,1fr)}.practiceUX.assessment .examUXQuestion .question{margin:4px 0 8px}.practiceUX.assessment .examUXActions{padding:6px 10px}.practiceUX.assessment .examUXActions .button{padding:6px 12px}.practiceUX.assessment .questionNav button{min-height:27px}.practiceUX.assessment .questionNav{grid-auto-rows:minmax(27px,auto);gap:5px}}
+@media(max-width:850px){.practiceUX.assessment{padding:14px 12px}.practiceUX.assessment .practiceQuizGrid{grid-template-columns:1fr}.practiceUX.assessment .examUXActions{flex-wrap:wrap}}
+/* Results and history remain readable, not viewport-clipped. */
+.assessmentReport{width:100%;max-width:1240px;margin:16px auto;gap:12px;min-width:0}
+div:has(>.assessmentReport)>.assessmentReport{width:calc(100% - 40px)}
+.workspace .assessmentReport,.mockLocked .assessmentReport{width:100%}
+.assessmentReport .perfCard{padding:18px 22px;gap:12px}
+.assessmentReport .perfHead h2{font-size:clamp(25px,3vw,34px)}
+.assessmentReport .perfResult .perfRing{width:94px;height:94px;flex:none}
+.assessmentReport .perfResult .perfRing strong{width:74px;height:74px;font-size:21px}
+.assessmentReport .perfStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.assessmentReport .perfStat{padding:12px 14px;min-width:0}
+.assessmentReport .perfStat strong{font-size:26px;margin:4px 0;overflow-wrap:anywhere}
+.assessmentReport .perfResult .note{padding:8px 12px}
+.perfReportActions{display:flex;flex-wrap:wrap;gap:8px}
+.perfReviewPager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.perfReviewPager .button{padding:7px 12px}
+.assessmentReport .perfReview{padding:14px;overflow-wrap:anywhere;min-width:0}
+.assessmentReport .perfReview p{margin:5px 0}
+.perfTrend{justify-content:flex-start;gap:clamp(12px,3vw,30px);grid-template-columns:repeat(auto-fit,minmax(65px,100px));padding:6px 0}
+.perfTrendItem{flex:0 1 100px;min-width:65px}
+.perfTrendTrack{height:82px}
+.perfCard .perfHistoryRow{padding:10px 0;gap:10px}
+@media(max-width:650px){.assessmentReport .perfStats{grid-template-columns:repeat(2,minmax(0,1fr))}.assessmentReport .perfCard{padding:14px}.assessmentReport .perfRing{margin-left:auto}.perfTrend{grid-template-columns:repeat(auto-fit,minmax(60px,85px))}}
