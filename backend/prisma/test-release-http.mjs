@@ -91,9 +91,28 @@ try{
   assert.equal((await req('/progress/'+v+'?mode=all',200)).body.topics.length,149);
   assert.ok((await req('/attempts?variantId='+v,200)).body.items.length>=2);
   assert.equal((await req('/learning/lessons/'+lesson,200)).body.id,lesson);
+  const lost=(await req('/attempts/mock',201,'POST',payload,key())).body;
+  await req('/attempts/'+lost.id+'/answers/'+lost.items[0].id,200,'PUT',{answer:'A'});
+  await req('/attempts/'+lost.id+'/integrity-events',200,'POST',event());
+  const replacement=(await request('/auth/login',200,'POST',{email,password:newPassword})).body;
+  const nr=(path,status,method='GET',body)=>request(path,status,method,body,replacement.accessToken);
+  assert.equal((await nr('/attempts/mock/recovery',200)).body.attempt.attemptId,lost.id);
+  await nr('/attempts/'+lost.id,403);await nr('/attempts/'+lost.id+'/result',403);
+  await nr('/learning/lessons/'+lesson,409);
+  await nr('/attempts/'+lost.id+'/recover',401,'POST',{action:'finalize_saved_answers',password:'incorrect-password'});
+  const recoverBody={action:'finalize_saved_answers',password:newPassword};
+  const recovered=await Promise.all([nr('/attempts/'+lost.id+'/recover',200,'POST',recoverBody),nr('/attempts/'+lost.id+'/recover',200,'POST',recoverBody)]);
+  for(const x of recovered){assert.equal(x.body.result.earnedMarks,1);assert.equal(x.body.result.completionReason,'user_submit');assert.equal(x.body.result.integrity.countedViolations,1);assert.equal(x.body.result.integrity.flagged,false);}
+  assert.equal((await nr('/attempts/'+lost.id+'/result',200)).body.attemptId,lost.id);
+  await nr('/learning/lessons/'+lesson,200);
+  await req('/attempts/'+lost.id+'/answers/'+lost.items[0].id,401,'PUT',{answer:'B'});
+  const auditDb=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})});
+  try{assert.equal(await auditDb.auditEvent.count({where:{targetId:lost.id,action:'mock_session_recovery'}}),1);}finally{await auditDb.$disconnect();}
+  await request('/auth/logout',200,'POST',{refreshToken:replacement.refreshToken},replacement.accessToken);
+  console.log('PASS audited lost-session finalization: reauthentication, old session revocation, concurrent recovery idempotence, unchanged violation count, result access and study unlock');
   console.log('PASS HTTP: published syllabus, reviewed-state test lesson, practice scoring, full mock, idempotency, integrity dedup, subject results, progress and restored learning access');
  }
- await request('/auth/logout',200,'POST',{refreshToken:final.refreshToken},final.accessToken);
+ if(!fixtures)await request('/auth/logout',200,'POST',{refreshToken:final.refreshToken},final.accessToken);
  await request('/me',401,'GET',undefined,final.accessToken);
  if(publicMode){
   // The exact production host configuration is exercised locally with a fake provider,

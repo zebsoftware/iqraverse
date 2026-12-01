@@ -20,9 +20,10 @@ export function listHistory(prisma, auth, query = {}) {
   if ((query.limit !== undefined && (!['string','number'].includes(typeof query.limit) || !/^[1-9][0-9]*$/.test(String(query.limit)))) || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || (query.cursor !== undefined && !uuid(query.cursor))) fail('VALIDATION_ERROR','Invalid cursor or limit');
   return withOwner(prisma,auth,async(tx,userId,familyId)=>{
     const syllabusVersionId = await resolveEdition(tx,q);
+    const grants=await tx.auditEvent.findMany({where:{actorId:userId,action:'mock_session_recovery',targetType:'attempt',evidenceReference:'lost-session-v1:'+familyId},select:{targetId:true}});
     const where = {userId,variantId:q.variantId,syllabusVersionId,mode:{in:q.mode==='all'?['practice','mock']:[q.mode]},status:{in:finalStatuses},submittedAt:{not:null},earnedMarks:{not:null},
       // Preserve Step 11's stricter result policy until lost-session recovery is reviewed.
-      OR:[{mode:{not:'mock'}},{sessionFamilyId:familyId}]};
+      OR:[{mode:{not:'mock'}},{sessionFamilyId:familyId},{id:{in:grants.map(g=>g.targetId)}}]};
     let after = {};
     if(query.cursor !== undefined){
       const cursor = await tx.attempt.findFirst({where:{...where,id:query.cursor.toLowerCase()},select:{id:true,submittedAt:true}});

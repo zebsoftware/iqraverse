@@ -79,7 +79,7 @@ export class ProductionStudentAuthController {
   return {message:'Logged out successfully'};
  }
  async me(req){return (await this.access(req)).user;}
- async capabilities(req){await this.access(req);const c=studentConfig();return {catalog:c.catalog,learning:c.learning,practice:c.practice,mock:c.assessments,registration:c.registration};}
+ async capabilities(req){await this.access(req);const c=studentConfig();return {catalog:c.catalog,learning:c.learning,practice:c.practice,mock:c.assessments,registration:c.registration,mockRecovery:c.assessments?'finalize_saved_answers':null};}
  async updateMe(req){const a=await this.access(req);const parsed=z.object({displayName:z.string().trim().min(1).max(200)}).strict().safeParse(req.body);if(!parsed.success)throw err(400,'VALIDATION_ERROR','Invalid profile');return this.prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM users WHERE id=${a.user.id}::uuid FOR UPDATE`;const f=await tx.authSessionFamily.findFirst({where:{id:a.familyId,userId:a.user.id,revokedAt:null,expiresAt:{gt:new Date()}}});if(!f)throw err(401,'UNAUTHENTICATED','Invalid session');await tx.profile.update({where:{userId:a.user.id},data:{displayName:parsed.data.displayName}});return {...a.user,displayName:parsed.data.displayName};});}
 }
 Controller()(ProductionStudentAuthController);

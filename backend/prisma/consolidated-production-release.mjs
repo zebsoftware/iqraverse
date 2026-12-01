@@ -26,6 +26,7 @@ export function validatePlan(p,mode='public',testRecipient=null){
  if(mode==='public')check(p.mail.verifiedDomain===true&&p.mail.independentInboxDelivery===true,'Verified sender and real independent inbox delivery evidence required');
  else if(testRecipient)check(p.mail.permittedInboxDelivery===true&&email(p.mail.permittedRecipient)&&p.mail.permittedRecipient.trim().toLowerCase()===testRecipient,'Actual delivery to the configured permitted Resend inbox required');
  else check(p.mail.verifiedDomain===true&&p.mail.permittedInboxDelivery===true,'Actual permitted inbox delivery and sender verification required');
+ check(p.mockRecoveryApproval===undefined||p.mockRecoveryApproval===null||reference(p.mockRecoveryApproval),'Mock recovery review reference invalid');
  for(const k of ['questions','learningSources','learningBatches'])check(Array.isArray(p[k])&&p[k].length<=50,'Invalid manifest collection');
  for(const e of [...p.questions,...p.learningSources,...p.learningBatches])check(e&&typeof e.file==='string'&&hex(e.sha256),'Pinned private input required');
  for(const e of p.learningSources)check(email(e.operatorEmail),'Source reviewer required');
@@ -76,12 +77,10 @@ async function inventory(db){
  }
  return {...r,lessonCount,blueprintPublished};
 }
-export function activationFlags(r){
+export function activationFlags(r,mockRecoveryApproved=false){
  const catalog=r.rolesReady===true&&r.migrationFailures===0&&r.syllabus?.publishedAndActive===true&&r.subjectCount===10&&r.topicCount===149&&r.weightsMatch===true;
  return {STUDENT_CATALOG_ENABLED:catalog?'1':'0',STUDENT_LEARNING_ENABLED:catalog&&r.lessonCount>0?'1':'0',STUDENT_PRACTICE_ENABLED:catalog&&r.totalEligible>0?'1':'0',
- // Master v3.3 requires audited lost-session recovery; currently not implemented.
- // Publication of a reviewed blueprint does not authorize enabling secure full mocks.
- STUDENT_ASSESSMENTS_ENABLED:'0'};
+ STUDENT_ASSESSMENTS_ENABLED:catalog&&r.mockQuotaCoverage===true&&r.blueprintPublished===true&&mockRecoveryApproved?'1':'0'};
 }
 async function main(){
  const [mode,planPath,confirm,...rest]=process.argv.slice(2),apply=mode==='--apply';
@@ -128,10 +127,10 @@ async function main(){
     stages.push({blueprint:jsonCommand('publish-nsct-reviewed.mjs',['--apply','--confirm-reviewed-release'],baseEnv)});
    }
   }
-  const report=await inventory(db),flags=activationFlags(report);
+  const report=await inventory(db),flags=activationFlags(report,reference(plan.mockRecoveryApproval));
   const activation={STUDENT_REGISTRATION_MODE:registration,AUTH_EMAIL_DOMAIN_VERIFIED:cfg.mailTestRecipient?'0':'1',AUTH_INGRESS_REVIEWED:'1',RAILWAY_HEALTH_ONLY:'0',...flags};
   studentConfig({...process.env,...activation});
-  console.log(JSON.stringify({mode:apply?'apply':'read-only',ingress,stages,report,activation,notice:'Apply variables only after successful exact-commit CI and genuine operator-reviewed evidence. Mock activation remains blocked by lost-session recovery. No environment variables changed by this script.'},null,2));
+  console.log(JSON.stringify({mode:apply?'apply':'read-only',ingress,stages,report,activation,notice:'Apply variables only after successful exact-commit CI and genuine operator-reviewed evidence. Mocks require exact quotas, published blueprint and actual review of the audited recovery policy. No environment variables changed by this script.'},null,2));
  }finally{await db.$disconnect();}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(()=>{console.error('Consolidated release stopped. Check private evidence, manifest integrity, ingress, DB prerequisites and individual operation status; earlier completed transactions are preserved. Do not activate services from a failed run.');process.exitCode=1;});

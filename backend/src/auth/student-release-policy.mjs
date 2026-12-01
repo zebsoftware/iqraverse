@@ -31,11 +31,12 @@ export function studentConfig(env=process.env){
 }
 const id='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const routes=[
+ ['GET',/^\/api\/v1\/attempts\/mock\/recovery$/],
  ['GET',new RegExp('^/api/v1/exams/variants(?:/'+id+'/(?:subjects|blueprints))?$','i')],
  ['POST',/^\/api\/v1\/attempts\/(?:custom|mock)$/],
  ['GET',new RegExp('^/api/v1/attempts(?:/'+id+'(?:/result)?)?$','i')],
  ['PUT',new RegExp('^/api/v1/attempts/'+id+'/answers/'+id+'$','i')],
- ['POST',new RegExp('^/api/v1/attempts/'+id+'/(?:submit|integrity-events)$','i')],
+ ['POST',new RegExp('^/api/v1/attempts/'+id+'/(?:submit|integrity-events|recover)$','i')],
  ['GET',new RegExp('^/api/v1/progress/'+id+'$','i')],
  ['GET',new RegExp('^/api/v1/learning/(?:topics/'+id+'/lessons|lessons/'+id+')$','i')]
 ];
@@ -67,7 +68,7 @@ export function studentRoute(method,path,h,cfg){
  if(path.startsWith('/api/v1/exams/'))return cfg.catalog&&(!path.endsWith('/blueprints')||cfg.assessments)?'student':'unavailable';
  if(path.startsWith('/api/v1/learning/'))return cfg.learning?'student':'unavailable';
  if(path==='/api/v1/attempts/custom')return cfg.practice?'student':'unavailable';
- if(path==='/api/v1/attempts/mock'||path.endsWith('/integrity-events'))return cfg.assessments?'student':'unavailable';
+ if(path==='/api/v1/attempts/mock'||path==='/api/v1/attempts/mock/recovery'||path.endsWith('/integrity-events')||path.endsWith('/recover'))return cfg.assessments?'student':'unavailable';
  return cfg.practice||cfg.assessments?'student':'unavailable';
  return null;
 }

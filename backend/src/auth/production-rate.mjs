@@ -1,7 +1,7 @@
 import {createHmac} from 'node:crypto';
 // Global + per-account budgets shared by replicas. No forwarded IP is trusted.
 // Global cap also bounds the number of per-identity rows; remove expired windows.
-const budgets={register:[20,3],login:[60,8],refresh:[180,30],logout:[120,20],'verify-email':[30,8],'resend-verification':[20,2],'forgot-password':[20,2],'reset-password':[20,5]};
+const budgets={register:[20,3],login:[60,8],refresh:[180,30],logout:[120,20],'verify-email':[30,8],'resend-verification':[20,2],'forgot-password':[20,2],'reset-password':[20,5],'mock-recovery':[20,5]};
 export async function takeAuthBudget(prisma,operation,identity,secret){
  const b=budgets[operation];if(!b)throw Error('Unknown auth operation');
  return prisma.$transaction(async tx=>{

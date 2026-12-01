@@ -4,6 +4,9 @@ import {createHash,randomUUID,randomInt} from 'node:crypto';
 import {assembleMock,subjectResults,NSCT_QUOTAS,NSCT_DURATION_SECONDS} from './nsct-mock-production-core.mjs';
 import {mockTransition} from './mock-transition.mjs';
 import {publicItem,gradePractice} from './practice-core.mjs';
+import * as argon2 from 'argon2';
+import {takeAuthBudget} from '../auth/production-rate.mjs';
+import {studentConfig,studentEmailAllowed} from '../auth/student-release-policy.mjs';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail=(code,message=code)=>{throw Object.assign(Error(message),{code});};
 const check=(v,code)=>{if(!v)fail(code);};
@@ -24,8 +27,8 @@ async function withActor(db,auth,fn){
   check((await tx.$queryRaw`SELECT id FROM users WHERE id=${userId}::uuid FOR UPDATE`).length===1,'UNAUTHENTICATED');
   check((await tx.$queryRaw`SELECT id FROM auth_session_families WHERE id=${sessionFamilyId}::uuid FOR UPDATE`).length===1,'UNAUTHENTICATED');
   const now=await time(tx);
-  const family=await tx.authSessionFamily.findFirst({where:{id:sessionFamilyId,userId,revokedAt:null,expiresAt:{gt:now},user:{status:'active',emailVerifiedAt:{not:null},roles:{some:{revokedAt:null,role:{name:'student'}}}}}});
-  check(family&&(process.env.NODE_ENV!=='production'||['web','native'].includes(family.transport)),'UNAUTHENTICATED');
+  const family=await tx.authSessionFamily.findFirst({where:{id:sessionFamilyId,userId,revokedAt:null,expiresAt:{gt:now},user:{status:'active',emailVerifiedAt:{not:null},roles:{some:{revokedAt:null,role:{name:'student'}},none:{revokedAt:null,role:{name:{not:'student'}}}}}},include:{user:{select:{email:true}}}});
+  check(family&&(process.env.NODE_ENV!=='production'||(['web','native'].includes(family.transport)&&studentEmailAllowed(family.user.email))),'UNAUTHENTICATED');
   return fn(tx,{userId,sessionFamilyId},now);
  },{timeout:30000});
 }
@@ -89,6 +92,16 @@ export function createMock(db,auth,body,key){
 function unwrap(r){if(r.error)fail(r.error);return r.value;}
 export function operateMock(db,auth,id,request){
  return withActor(db,auth,async(tx,actor,now)=>{
+  // Recovery grants only read access to a finalized result, never the live attempt.
+  if(request.action==='result'){
+   check(uuid(id),'VALIDATION_ERROR');
+   const recovered=await tx.attempt.findFirst({where:{id,userId:actor.userId,mode:'mock',status:{not:'active'}},include});
+   if(recovered&&recovered.sessionFamilyId!==actor.sessionFamilyId){
+    check(await tx.auditEvent.findFirst({where:{actorId:actor.userId,action:'mock_session_recovery',targetType:'attempt',targetId:id,evidenceReference:'lost-session-v1:'+actor.sessionFamilyId},select:{id:true}}),'FORBIDDEN');
+    if(await tx.attempt.findFirst({where:{userId:actor.userId,mode:'mock',status:'active'},select:{id:true}}))return {error:'ACTIVE_SECURE_MOCK'};
+    return {value:result(recovered)};
+   }
+  }
   let a=await owned(tx,actor,id);
   const event=request.action==='integrity';
   const prior=event&&uuid(request.eventId)?await tx.attemptIntegrityEvent.findUnique({where:{attemptId_eventId:{attemptId:id,eventId:request.eventId}}}):null;
@@ -132,4 +145,43 @@ export async function expireDueMocks(db,limit=50){
   }catch{failed++;}
  }
  return {completed,failed};
+}
+
+// Explicit submission of saved answers after loss of the original session.
+// No active-session transfer, deadline extension or invented integrity event.
+export function discoverMockRecovery(db,auth){
+ return withActor(db,auth,async(tx,actor,now)=>{
+  const scope={userId:actor.userId,mode:'mock',sessionFamilyId:{not:actor.sessionFamilyId}};
+  const select={id:true,status:true,deadlineAt:true};
+  const a=await tx.attempt.findFirst({where:{...scope,status:'active'},select})??await tx.attempt.findFirst({where:{...scope,status:{not:'active'}},orderBy:{startedAt:'desc'},select});
+  return {attempt:a?{attemptId:a.id,status:a.status,deadlineAt:a.deadlineAt,serverTime:now,action:'finalize_saved_answers'}:null};
+ });
+}
+export async function recoverMock(db,auth,id,body){
+ check(uuid(id)&&body&&Object.keys(body).length===2&&body.action==='finalize_saved_answers'&&typeof body.password==='string'&&body.password.length>=8&&body.password.length<=1024,'VALIDATION_ERROR');
+ check(uuid(auth?.user?.id)&&uuid(auth?.familyId),'UNAUTHENTICATED');
+ check(process.env.NODE_ENV==='production','FORBIDDEN');
+ const cfg=studentConfig();
+ if(!await takeAuthBudget(db,'mock-recovery',auth.user.id,cfg.rateSecret))fail('RATE_LIMITED');
+ return withActor(db,auth,async(tx,actor,now)=>{
+  const user=await tx.user.findUnique({where:{id:actor.userId},select:{passwordHash:true}});
+  check(user&&await argon2.verify(user.passwordHash,body.password),'UNAUTHENTICATED');
+  let a=await tx.attempt.findFirst({where:{id,userId:actor.userId,mode:'mock'},include});
+  check(a,'NOT_FOUND');check(a.sessionFamilyId!==actor.sessionFamilyId,'FORBIDDEN');
+  if(await tx.attempt.findFirst({where:{userId:actor.userId,mode:'mock',status:'active',id:{not:id}},select:{id:true}}))return {error:'ACTIVE_SECURE_MOCK'};
+  const evidenceReference='lost-session-v1:'+actor.sessionFamilyId;
+  const prior=await tx.auditEvent.findFirst({where:{actorId:actor.userId,action:'mock_session_recovery',targetType:'attempt',targetId:id,evidenceReference},select:{id:true}});
+  if(prior){check(a.status!=='active','INVALID_SNAPSHOT');return {value:{recovery:'finalized',result:result(a)}};}
+  await tx.$queryRaw`SELECT id FROM auth_session_families WHERE id=${a.sessionFamilyId}::uuid FOR UPDATE`;
+  const currentTime=await time(tx);
+  // Password hashing may take time: recheck the new session expiry.
+  check(await tx.authSessionFamily.findFirst({where:{id:actor.sessionFamilyId,userId:actor.userId,revokedAt:null,expiresAt:{gt:currentTime}},select:{id:true}}),'UNAUTHENTICATED');
+  if(a.status==='active'){
+   await tx.authSessionFamily.updateMany({where:{id:a.sessionFamilyId,userId:actor.userId,revokedAt:null},data:{revokedAt:currentTime}});
+   const expired=a.deadlineAt<=currentTime;
+   a=await finalize(tx,a,{status:expired?'expired':'submitted',completionReason:expired?'deadline':'user_submit',countedViolations:a.countedViolations,flagged:a.flagged},currentTime);
+  }
+  await tx.auditEvent.create({data:{actorId:actor.userId,action:'mock_session_recovery',targetType:'attempt',targetId:id,evidenceReference}});
+  return {value:{recovery:'finalized',result:result(a)}};
+ }).then(unwrap);
 }

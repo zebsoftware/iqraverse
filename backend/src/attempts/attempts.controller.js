@@ -24,6 +24,13 @@ export class AttemptsController {
  @Bind(Req(),Param('attemptId'),Body())
  @ApiBody({schema:{type:'object',required:['eventId','type'],properties:{eventId:{type:'string',format:'uuid'},type:{type:'string',enum:['screen_away']}}}})
  integrity(req,id,body){return this.service.integrity(req.auth,id,body);}
+ @Get('mock/recovery')
+ @Bind(Req())
+ discoverRecovery(req){return this.service.discoverRecovery(req.auth);}
+ @Post(':attemptId/recover')
+ @HttpCode(200)
+ @Bind(Req(),Param('attemptId'),Body())
+ recover(req,id,body){return this.service.recover(req.auth,id,body);}
  @Get(':attemptId')
  @Bind(Req(),Param('attemptId'))
  get(req,id){return this.service.get(req.auth,id);}

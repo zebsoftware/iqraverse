@@ -21,3 +21,11 @@ test('team-only accepts evidence for exactly the configured permitted inbox, wit
  assert.throws(()=>validatePlan({...p,mail:{...p.mail,permittedInboxDelivery:false}},'team-only',recipient));
  assert.throws(()=>validatePlan(p,'team-only',null));
 });
+
+test('mock activation requires explicit recovery review, published blueprint and coverage',()=>{
+ const r={rolesReady:true,migrationFailures:0,syllabus:{publishedAndActive:true},subjectCount:10,topicCount:149,weightsMatch:true,lessonCount:50,totalEligible:100,mockQuotaCoverage:true,blueprintPublished:true};
+ assert.equal(activationFlags(r,true).STUDENT_ASSESSMENTS_ENABLED,'1');
+ assert.equal(activationFlags(r,false).STUDENT_ASSESSMENTS_ENABLED,'0');
+ assert.equal(activationFlags({...r,blueprintPublished:false},true).STUDENT_ASSESSMENTS_ENABLED,'0');
+ assert.equal(activationFlags({...r,mockQuotaCoverage:false},true).STUDENT_ASSESSMENTS_ENABLED,'0');
+});
