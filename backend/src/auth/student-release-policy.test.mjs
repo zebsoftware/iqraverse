@@ -75,7 +75,24 @@ test('verification and delivery errors preserve safe stable codes',()=>{
  assert.deepEqual(errorBody(503,{message:'provider secret'}),{code:'SERVICE_UNAVAILABLE',message:'Service temporarily unavailable'});
 });
 
-import {teamEmailAllowed} from './student-release-policy.mjs';
-test('controlled production mode requires real hostname, explicit flags and team allowlist',()=>{const v={...env,STUDENT_API_STAGE:'native-viva-v1',AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app',VIVA_STUDENT_EMAILS:'one@example.invalid,two@example.invalid',STUDENT_CATALOG_ENABLED:'1',STUDENT_LEARNING_ENABLED:'1',STUDENT_PRACTICE_ENABLED:'0'};const cfg=studentConfig(v),headers={...h,host:cfg.host};assert.equal(teamEmailAllowed('ONE@example.invalid',v),true);assert.equal(teamEmailAllowed('other@example.invalid',v),false);assert.equal(studentRoute('GET','/api/v1/exams/variants',headers,cfg),'student');assert.equal(studentRoute('POST','/api/v1/attempts/mock',headers,cfg),'unavailable');assert.equal(studentRoute('POST','/api/v1/attempts/custom',headers,cfg),'unavailable');assert.throws(()=>studentConfig({...v,VIVA_STUDENT_EMAILS:''}));assert.throws(()=>studentConfig({...v,AUTH_PUBLIC_HOST:env.AUTH_PUBLIC_HOST}));assert.throws(()=>studentConfig({...v,STUDENT_CATALOG_ENABLED:'0'}));});
+import {studentEmailAllowed} from './student-release-policy.mjs';
+test('controlled production mode requires real hostname, explicit flags and team allowlist',()=>{const v={...env,STUDENT_API_STAGE:'native-viva-v1',AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app',VIVA_STUDENT_EMAILS:'one@example.invalid,two@example.invalid',STUDENT_CATALOG_ENABLED:'1',STUDENT_LEARNING_ENABLED:'1',STUDENT_PRACTICE_ENABLED:'0'};const cfg=studentConfig(v),headers={...h,host:cfg.host};assert.equal(studentEmailAllowed('ONE@example.invalid',v),true);assert.equal(studentEmailAllowed('other@example.invalid',v),false);assert.equal(studentRoute('GET','/api/v1/exams/variants',headers,cfg),'student');assert.equal(studentRoute('POST','/api/v1/attempts/mock',headers,cfg),'unavailable');assert.equal(studentRoute('POST','/api/v1/attempts/custom',headers,cfg),'unavailable');assert.throws(()=>studentConfig({...v,VIVA_STUDENT_EMAILS:''}));assert.throws(()=>studentConfig({...v,AUTH_PUBLIC_HOST:env.AUTH_PUBLIC_HOST}));assert.throws(()=>studentConfig({...v,STUDENT_CATALOG_ENABLED:'0'}));});
 
 test('test sender requires explicit allowlisted inbox',()=>{const v={...env,STUDENT_API_STAGE:'native-viva-v1',AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app',VIVA_STUDENT_EMAILS:'one@example.invalid',STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0',AUTH_EMAIL_FROM:'onboarding@resend.dev'};assert.throws(()=>studentConfig(v));assert.equal(studentConfig({...v,RESEND_TEST_RECIPIENT:'one@example.invalid'}).mailTestRecipient,'one@example.invalid');});
+
+test('public production registration explicitly opens all valid emails without team list',()=>{
+ const v={...env,STUDENT_API_STAGE:'native-viva-v1',AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app',STUDENT_REGISTRATION_MODE:'public',AUTH_EMAIL_DOMAIN_VERIFIED:'1',STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0'};
+ const cfg=studentConfig(v),headers={...h,host:cfg.host};
+ assert.equal(cfg.registration,'public');assert.deepEqual(cfg.allowlist,[]);
+ assert.equal(studentEmailAllowed('new.student@another.example',v),true);
+ assert.equal(studentEmailAllowed('other@example.invalid',{...v,VIVA_STUDENT_EMAILS:'team@example.invalid'}),true);
+ assert.equal(studentRoute('POST','/api/v1/auth/register',headers,cfg),'auth');
+ assert.equal(studentRoute('POST','/api/v1/auth/login',headers,cfg),'auth');
+ assert.equal(studentRoute('GET','/api/v1/admin/sources',headers,cfg),null);
+ assert.equal(studentRoute('GET','/docs',headers,cfg),null);
+ assert.equal(studentRoute('POST','/api/v1/attempts/mock',headers,cfg),'unavailable');
+ for(const patch of [{AUTH_EMAIL_DOMAIN_VERIFIED:'0'},{AUTH_EMAIL_DOMAIN_VERIFIED:undefined},{AUTH_EMAIL_FROM:'onboarding@resend.dev'},{AUTH_EMAIL_FROM:'sender@trial.resend.dev'},{STUDENT_REGISTRATION_MODE:'unknown'},{AUTH_OTP_SECRET:''},{AUTH_INGRESS_REVIEWED:'0'}])assert.throws(()=>studentConfig({...v,...patch}));
+ const team={...v,STUDENT_REGISTRATION_MODE:'team-only',VIVA_STUDENT_EMAILS:'team@example.invalid'};
+ assert.equal(studentConfig(team).registration,'team-only');assert.equal(studentEmailAllowed('team@example.invalid',team),true);assert.equal(studentEmailAllowed('other@example.invalid',team),false);
+ assert.equal(studentEmailAllowed('other@example.invalid',{...v,STUDENT_REGISTRATION_MODE:'invalid'}),false);
+});

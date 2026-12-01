@@ -8,11 +8,17 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {seedCiAssessments} from './ci-assessment-fixtures.mjs';
+import {PrismaClient} from '@prisma/client';
+import {PrismaPg} from '@prisma/adapter-pg';
+import * as argon2 from 'argon2';
 const u=new URL(process.env.DATABASE_URL||'http://invalid');
 assert.ok(process.env.CI==='true'&&['localhost','127.0.0.1'].includes(u.hostname)&&u.pathname==='/iqraverse_ci'&&!u.search,'CI database required');
 const fixtures=process.argv.includes('--assessments')?await seedCiAssessments():null;
-const port=3017,host='ci-isolated.up.railway.app',webOrigin='https://web.example.invalid',proxy=randomBytes(32).toString('hex');
-const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:fixtures?'1':'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex'),AUTH_OTP_SECRET:randomBytes(32).toString('hex')};
+const publicMode=process.argv.includes('--public');
+assert.ok(!(publicMode&&fixtures),'Run public-mode and assessment rehearsals separately');
+const port=3017,host=publicMode?'iqraverse-production-c4667bc0.up.railway.app':'ci-isolated.up.railway.app',webOrigin='https://web.example.invalid',proxy=randomBytes(32).toString('hex');
+const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:publicMode?'dual-viva-v1':'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:fixtures?'1':'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex'),AUTH_OTP_SECRET:randomBytes(32).toString('hex')};
+if(publicMode){Object.assign(env,{STUDENT_REGISTRATION_MODE:'public',AUTH_EMAIL_DOMAIN_VERIFIED:'1',STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0'});delete env.VIVA_STUDENT_EMAILS;}else{delete env.STUDENT_REGISTRATION_MODE;}
 const child=fork(fileURLToPath(new URL('./ci-http-child.cjs',import.meta.url)),[],{env,stdio:['ignore','inherit','inherit','ipc']});
 const mail=new Map();child.on('message',m=>{if(m?.type==='ci-mail')mail.set(m.purpose,m.token);});
 const native={'X-IqraVerse-Client':'native'};
@@ -40,7 +46,8 @@ try{
  const s=(await request('/auth/login',200,'POST',{email,password})).body;assert.match(s.refreshToken,/^[a-f0-9]{64}$/);assert.ok(s.accessToken);
  assert.equal((await request('/me',200,'GET',undefined,s.accessToken)).body.email,email);
  assert.equal((await request('/me',200,'PATCH',{displayName:'Updated CI student'},s.accessToken)).body.displayName,'Updated CI student');
- assert.equal((await request('/capabilities',200,'GET',undefined,s.accessToken)).body.mock,Boolean(fixtures));
+ const caps=(await request('/capabilities',200,'GET',undefined,s.accessToken)).body;
+ assert.equal(caps.mock,Boolean(fixtures));assert.equal(caps.registration,publicMode?'public':'review');
  const rotated=(await request('/auth/refresh',200,'POST',{refreshToken:s.refreshToken})).body;
  await request('/auth/refresh',401,'POST',{refreshToken:s.refreshToken});
  await request('/me',401,'GET',undefined,rotated.accessToken);
@@ -88,5 +95,30 @@ try{
  }
  await request('/auth/logout',200,'POST',{refreshToken:final.refreshToken},final.accessToken);
  await request('/me',401,'GET',undefined,final.accessToken);
+ if(publicMode){
+  // The exact production host configuration is exercised locally with a fake provider,
+  // two unrelated synthetic email domains and no configured allowlist.
+  const second='ci-'+randomUUID()+'@another.example.invalid';
+  const secondPassword=randomBytes(20).toString('hex');
+  await request('/auth/register',400,'POST',{email:'not-an-email',password:secondPassword,displayName:'Invalid email'});
+  await request('/auth/register',400,'POST',{email:second,password:secondPassword,displayName:'Escalation attempt',roles:['admin']});
+  mail.delete('verify');
+  const reg2=await request('/auth/register',201,'POST',{email:second,password:secondPassword,displayName:'Public student'});
+  assert.deepEqual(reg2.body.roles,['student']);
+  await request('/auth/login',401,'POST',{email:second,password:secondPassword});
+  const code2=await token('verify');assert.match(code2,/^\d{6}$/);
+  await request('/auth/verify-email',400,'POST',{email:second,code:code2==='000000'?'000001':'000000'});
+  await request('/auth/verify-email',200,'POST',{email:second,code:code2});
+  const secondSession=(await request('/auth/login',200,'POST',{email:second,password:secondPassword})).body;
+  assert.equal((await request('/me',200,'GET',undefined,secondSession.accessToken)).body.email,second);
+  await request('/admin/sources',403,'GET',undefined,secondSession.accessToken);
+  await request('/auth/logout',200,'POST',{refreshToken:secondSession.refreshToken},secondSession.accessToken);
+  // Existing privileged accounts must not obtain student sessions even with valid credentials.
+  const db=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})});
+  const adminEmail='ci-'+randomUUID()+'@example.invalid',adminPassword=randomBytes(20).toString('hex');
+  try{await db.user.create({data:{email:adminEmail,passwordHash:await argon2.hash(adminPassword,{type:argon2.argon2id}),emailVerifiedAt:new Date(),profile:{create:{displayName:'CI-only privileged account'}},roles:{create:{role:{connect:{name:'admin'}}}}}});}finally{await db.$disconnect();}
+  await request('/auth/login',401,'POST',{email:adminEmail,password:adminPassword});
+  console.log('PASS public registration: no allowlist, independent email domains, OTP, student-only accounts, privileged account and admin route denial');
+ }
  console.log('PASS HTTP: registration, simulated email, verify, native/web login, transport isolation, cookie rotation, refresh replay, recovery and logout');
 }finally{child.kill('SIGTERM');}

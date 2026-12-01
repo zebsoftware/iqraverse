@@ -1,4 +1,4 @@
-// HTTPS staging review only. Trust forwarding headers solely at the reviewed,
+// Student API release policy. Trust forwarding headers solely at the reviewed,
 // isolated ingress; never use forwarded client IP for auth or rate limiting.
 import {timingSafeEqual} from 'node:crypto';
 const hostname=/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.up\.railway\.app$/;
@@ -10,16 +10,24 @@ export function studentConfig(env=process.env){
  const viva=['native-viva-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE);
  const live=env.AUTH_PUBLIC_HOST==='iqraverse-production-c4667bc0.up.railway.app';
  if(live!==viva)throw Error('Viva stage and production hostname must match');
- const allowlist=viva?(env.VIVA_STUDENT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean):[];
- if(viva&&(!allowlist.length||allowlist.length>20||new Set(allowlist).size!==allowlist.length||allowlist.some(x=>! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(x)||x.length>254)))throw Error('Explicit team email allowlist required');
- if(viva&&env.AUTH_EMAIL_FROM.toLowerCase()==='onboarding@resend.dev'&&(!env.RESEND_TEST_RECIPIENT||!allowlist.includes(env.RESEND_TEST_RECIPIENT.trim().toLowerCase())))throw Error('Resend test recipient must be in team allowlist');
+ const registration=registrationMode(env);
+ if(!registration)throw Error('Invalid student registration mode');
+ const restricted=registration==='team-only';
+ const allowlist=restricted?teamEmails(env):[];
+ if(restricted&&(!allowlist.length||allowlist.length>20||new Set(allowlist).size!==allowlist.length||allowlist.some(x=>! /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(x)||x.length>254)))throw Error('Explicit team email allowlist required');
+ const senderDomain=env.AUTH_EMAIL_FROM.toLowerCase().split('@')[1];
+ const testSender=senderDomain==='resend.dev'||senderDomain.endsWith('.resend.dev');
+ // This flag is an operator attestation, not a live DNS/provider verification.
+ // Public accounts need real inbox delivery; the Resend testing domain is never accepted.
+ if(registration==='public'&&(testSender||env.AUTH_EMAIL_DOMAIN_VERIFIED!=='1'))throw Error('Public registration requires a verified sending domain');
+ if(restricted&&testSender&&(!env.RESEND_TEST_RECIPIENT||!allowlist.includes(env.RESEND_TEST_RECIPIENT.trim().toLowerCase())))throw Error('Resend test recipient must be in team allowlist');
  if(!hex.test(env.AUTH_OTP_SECRET||'')||[env.AUTH_RATE_SECRET,env.JWT_ACCESS_SECRET].includes(env.AUTH_OTP_SECRET))throw Error('Independent OTP secret required');
  if(viva&&['STUDENT_CATALOG_ENABLED','STUDENT_LEARNING_ENABLED','STUDENT_PRACTICE_ENABLED'].some(k=>!['0','1'].includes(env[k])))throw Error('Explicit service flags required');
  if(viva&&((env.STUDENT_LEARNING_ENABLED==='1'||env.STUDENT_PRACTICE_ENABLED==='1'||env.STUDENT_ASSESSMENTS_ENABLED==='1')&&env.STUDENT_CATALOG_ENABLED!=='1'))throw Error('Catalog required for learning and assessment');
  if(!['0','1'].includes(env.STUDENT_ASSESSMENTS_ENABLED))throw Error('Explicit assessment gate required');
  const webEnabled=['dual-review-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE);
  if(webEnabled&&(!originPattern.test(env.AUTH_WEB_ORIGIN||'')||env.AUTH_WEB_ORIGIN==='https://'+env.AUTH_PUBLIC_HOST||!hex.test(env.AUTH_WEB_PROXY_SECRET||'')||[env.AUTH_RATE_SECRET,env.JWT_ACCESS_SECRET,env.AUTH_OTP_SECRET].includes(env.AUTH_WEB_PROXY_SECRET)))throw Error('Web proxy config invalid');
- return {host:env.AUTH_PUBLIC_HOST,viva,allowlist,otpSecret:env.AUTH_OTP_SECRET,mailTestRecipient:viva&&env.AUTH_EMAIL_FROM.toLowerCase()==='onboarding@resend.dev'?env.RESEND_TEST_RECIPIENT.trim().toLowerCase():null,catalog:viva?env.STUDENT_CATALOG_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',learning:viva?env.STUDENT_LEARNING_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',practice:viva?env.STUDENT_PRACTICE_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET,webEnabled,webOrigin:webEnabled?env.AUTH_WEB_ORIGIN:undefined,proxySecret:webEnabled?env.AUTH_WEB_PROXY_SECRET:undefined};
+ return {host:env.AUTH_PUBLIC_HOST,viva,registration,allowlist,otpSecret:env.AUTH_OTP_SECRET,mailTestRecipient:restricted&&testSender?env.RESEND_TEST_RECIPIENT.trim().toLowerCase():null,catalog:viva?env.STUDENT_CATALOG_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',learning:viva?env.STUDENT_LEARNING_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',practice:viva?env.STUDENT_PRACTICE_ENABLED==='1':env.STUDENT_ASSESSMENTS_ENABLED==='1',assessments:env.STUDENT_ASSESSMENTS_ENABLED==='1',emailFrom:env.AUTH_EMAIL_FROM,mailKey:env.RESEND_API_KEY,rateSecret:env.AUTH_RATE_SECRET,webEnabled,webOrigin:webEnabled?env.AUTH_WEB_ORIGIN:undefined,proxySecret:webEnabled?env.AUTH_WEB_PROXY_SECRET:undefined};
 }
 const id='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const routes=[
@@ -64,4 +72,16 @@ export function studentRoute(method,path,h,cfg){
  return null;
 }
 
-export function teamEmailAllowed(email,env=process.env){if(!['native-viva-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE))return true;return typeof email==='string'&&(env.VIVA_STUDENT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).includes(email.toLowerCase());}
+// Backward-compatible defaults: existing production stays restricted until explicit opt-in.
+// Review deployments retain their previous behavior when no mode is configured.
+export function registrationMode(env=process.env){
+ if(env.STUDENT_REGISTRATION_MODE!==undefined)return ['public','team-only'].includes(env.STUDENT_REGISTRATION_MODE)?env.STUDENT_REGISTRATION_MODE:null;
+ return ['native-viva-v1','dual-viva-v1'].includes(env.STUDENT_API_STAGE)?'team-only':'review';
+}
+function teamEmails(env){return (env.VIVA_STUDENT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);}
+export function studentEmailAllowed(email,env=process.env){
+ if(typeof email!=='string'||!email)return false;
+ const mode=registrationMode(env);
+ if(mode==='public'||mode==='review')return true;
+ return mode==='team-only'&&teamEmails(env).includes(email.toLowerCase());
+}

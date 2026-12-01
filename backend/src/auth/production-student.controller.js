@@ -2,7 +2,7 @@ import {Controller,Post,Get,Patch,Req,Res,HttpCode,Inject,HttpException} from '@
 import {AuthService} from './auth.service.js';
 import {VerificationService} from './verification.service.js';
 import {PrismaService} from '../prisma/prisma.service.js';
-import {studentConfig,studentRoute,requestTransport,teamEmailAllowed} from './student-release-policy.mjs';
+import {studentConfig,studentRoute,requestTransport,studentEmailAllowed} from './student-release-policy.mjs';
 import {sessionPresentation} from './production-auth-policy.mjs';
 import {refreshInput,REFRESH_COOKIE,COOKIE_OPTIONS} from './web-refresh-credential.mjs';
 import {takeAuthBudget} from './production-rate.mjs';
@@ -44,7 +44,7 @@ export class ProductionStudentAuthController {
    return {credential,cfg,kind};
   }
   if(!body)throw err(400,'VALIDATION_ERROR','Invalid request');
-  if(body.email&&!teamEmailAllowed(body.email))throw err(403,'FORBIDDEN','Account not enabled');
+  if(body.email&&!studentEmailAllowed(body.email))throw err(403,'FORBIDDEN','Account not enabled');
   if(cfg.mailTestRecipient&&body.email&&body.email!==cfg.mailTestRecipient&&operation==='register')throw err(503,'SERVICE_UNAVAILABLE','Registration email unavailable');
   return {body,cfg,kind};
  }
@@ -79,7 +79,7 @@ export class ProductionStudentAuthController {
   return {message:'Logged out successfully'};
  }
  async me(req){return (await this.access(req)).user;}
- async capabilities(req){await this.access(req);const c=studentConfig();return {catalog:c.catalog,learning:c.learning,practice:c.practice,mock:c.assessments,registration:c.viva?'team-only':'review'};}
+ async capabilities(req){await this.access(req);const c=studentConfig();return {catalog:c.catalog,learning:c.learning,practice:c.practice,mock:c.assessments,registration:c.registration};}
  async updateMe(req){const a=await this.access(req);const parsed=z.object({displayName:z.string().trim().min(1).max(200)}).strict().safeParse(req.body);if(!parsed.success)throw err(400,'VALIDATION_ERROR','Invalid profile');return this.prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM users WHERE id=${a.user.id}::uuid FOR UPDATE`;const f=await tx.authSessionFamily.findFirst({where:{id:a.familyId,userId:a.user.id,revokedAt:null,expiresAt:{gt:new Date()}}});if(!f)throw err(401,'UNAUTHENTICATED','Invalid session');await tx.profile.update({where:{userId:a.user.id},data:{displayName:parsed.data.displayName}});return {...a.user,displayName:parsed.data.displayName};});}
 }
 Controller()(ProductionStudentAuthController);
