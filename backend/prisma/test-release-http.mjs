@@ -14,11 +14,12 @@ import * as argon2 from 'argon2';
 const u=new URL(process.env.DATABASE_URL||'http://invalid');
 assert.ok(process.env.CI==='true'&&['localhost','127.0.0.1'].includes(u.hostname)&&u.pathname==='/iqraverse_ci'&&!u.search,'CI database required');
 const fixtures=process.argv.includes('--assessments')?await seedCiAssessments():null;
-const publicMode=process.argv.includes('--public');
-assert.ok(!(publicMode&&fixtures),'Run public-mode and assessment rehearsals separately');
-const port=3017,host=publicMode?'iqraverse-production-c4667bc0.up.railway.app':'ci-isolated.up.railway.app',webOrigin='https://web.example.invalid',proxy=randomBytes(32).toString('hex');
-const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:publicMode?'dual-viva-v1':'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:fixtures?'1':'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex'),AUTH_OTP_SECRET:randomBytes(32).toString('hex')};
-if(publicMode){Object.assign(env,{STUDENT_REGISTRATION_MODE:'public',AUTH_EMAIL_DOMAIN_VERIFIED:'1',STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0'});delete env.VIVA_STUDENT_EMAILS;}else{delete env.STUDENT_REGISTRATION_MODE;}
+const publicMode=process.argv.includes('--public'),teamMode=process.argv.includes('--team-only');
+const teamEmail='ci-'+randomUUID()+'@example.invalid';
+assert.ok(!(publicMode&&fixtures)&&!(teamMode&&(publicMode||fixtures)),'Run public-mode and assessment rehearsals separately');
+const port=3017,host=(publicMode||teamMode)?'iqraverse-production-c4667bc0.up.railway.app':'ci-isolated.up.railway.app',webOrigin='https://web.example.invalid',proxy=randomBytes(32).toString('hex');
+const env={...process.env,NODE_ENV:'production',PORT:String(port),IQRAVERSE_CI_HTTP:'1',RAILWAY_HEALTH_ONLY:'0',STUDENT_API_STAGE:(publicMode||teamMode)?'dual-viva-v1':'dual-review-v1',AUTH_INGRESS_REVIEWED:'1',AUTH_LOCAL_HTTP:'0',AUTH_LOCAL_NATIVE:'0',AUTH_PUBLIC_HOST:host,AUTH_WEB_ORIGIN:webOrigin,AUTH_WEB_PROXY_SECRET:proxy,RESEND_API_KEY:'re_ci_placeholder_not_real',AUTH_EMAIL_FROM:'test@example.invalid',STUDENT_ASSESSMENTS_ENABLED:fixtures?'1':'0',JWT_ACCESS_SECRET:randomBytes(32).toString('hex'),AUTH_RATE_SECRET:randomBytes(32).toString('hex'),AUTH_OTP_SECRET:randomBytes(32).toString('hex')};
+if(publicMode){Object.assign(env,{STUDENT_REGISTRATION_MODE:'public',AUTH_EMAIL_DOMAIN_VERIFIED:'1',STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0'});delete env.VIVA_STUDENT_EMAILS;}else if(teamMode){Object.assign(env,{STUDENT_REGISTRATION_MODE:'team-only',AUTH_EMAIL_FROM:'onboarding@resend.dev',AUTH_EMAIL_DOMAIN_VERIFIED:'0',VIVA_STUDENT_EMAILS:teamEmail,RESEND_TEST_RECIPIENT:teamEmail,STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0'});}else{delete env.STUDENT_REGISTRATION_MODE;}
 const child=fork(fileURLToPath(new URL('./ci-http-child.cjs',import.meta.url)),[],{env,stdio:['ignore','inherit','inherit','ipc']});
 const mail=new Map();child.on('message',m=>{if(m?.type==='ci-mail')mail.set(m.purpose,m.token);});
 const native={'X-IqraVerse-Client':'native'};
@@ -32,7 +33,7 @@ async function request(path,expected,method='GET',body,access,headers=native){
  if(expected!==null)assert.equal(r.status,expected,method+' '+path+' returned '+r.status);
  return {status:r.status,headers:r.headers,body:JSON.parse(r.data)};
 }
-const email='ci-'+randomUUID()+'@example.invalid',password=randomBytes(20).toString('hex'),newPassword=randomBytes(20).toString('hex');
+const email=teamMode?teamEmail:'ci-'+randomUUID()+'@example.invalid',password=randomBytes(20).toString('hex'),newPassword=randomBytes(20).toString('hex');
 async function token(purpose){for(let i=0;i<20;i++){if(mail.has(purpose))return mail.get(purpose);await delay(100);}throw Error('Mock email missing');}
 try{
  let ready=false;
@@ -40,6 +41,7 @@ try{
  assert.ok(ready,'CI server did not start');
  await request('/me',401);await request('/admin/sources',403);await request('/exams/variants',fixtures?401:503);
  await request('/auth/register',403,'POST',{email,password,displayName:'CI student'},undefined,{...native,Origin:webOrigin});
+ if(teamMode){await request('/auth/register',403,'POST',{email:'ci-'+randomUUID()+'@another.example.invalid',password,displayName:'Outside allowlist'});await request('/learning/lessons/'+randomUUID(),503);await request('/attempts/mock',503,'POST',{blueprintId:randomUUID()});await request('/attempts/custom',503,'POST',{});}
  const reg=await request('/auth/register',201,'POST',{email,password,displayName:'CI student'});assert.deepEqual(reg.body.roles,['student']);assert.equal(reg.body.email,email);
  await request('/auth/login',401,'POST',{email,password});
  const verify=await token('verify');await request('/auth/verify-email',200,'POST',{email,code:verify});await request('/auth/verify-email',400,'POST',{email,code:verify});
@@ -47,7 +49,7 @@ try{
  assert.equal((await request('/me',200,'GET',undefined,s.accessToken)).body.email,email);
  assert.equal((await request('/me',200,'PATCH',{displayName:'Updated CI student'},s.accessToken)).body.displayName,'Updated CI student');
  const caps=(await request('/capabilities',200,'GET',undefined,s.accessToken)).body;
- assert.equal(caps.mock,Boolean(fixtures));assert.equal(caps.registration,publicMode?'public':'review');
+ assert.equal(caps.mock,Boolean(fixtures));assert.equal(caps.registration,publicMode?'public':teamMode?'team-only':'review');
  const rotated=(await request('/auth/refresh',200,'POST',{refreshToken:s.refreshToken})).body;
  await request('/auth/refresh',401,'POST',{refreshToken:s.refreshToken});
  await request('/me',401,'GET',undefined,rotated.accessToken);

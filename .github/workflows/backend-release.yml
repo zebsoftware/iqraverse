@@ -44,6 +44,8 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npx prisma migrate status
       - run: node prisma/seed.mjs
+      - run: node --test prisma/activate-auth-only.test.mjs
+      - run: node prisma/test-release-http.mjs --team-only
       - run: node prisma/seed-nsct.mjs
       - run: node --test src/auth/student-release-policy.test.mjs src/auth/account-mail.test.mjs src/security/study-access.test.mjs
       - run: |

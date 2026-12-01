@@ -6,6 +6,7 @@ import { StudentReviewAppModule } from './student-review-app.module.js';
 import { studentConfig, studentRoute, requestTransport } from './auth/student-release-policy.mjs';
 import { PrismaService } from './prisma/prisma.service.js';
 import { randomUUID } from 'node:crypto';
+import { ingressHealthProof } from './security/ingress-health-proof.mjs';
 import { expireDueMocks } from './attempts/mock-persistence.mjs';
 import { localPort, errorBody } from './security/security-core.mjs';
 import { ApiErrorFilter, installLocalSecurity, installJsonParser } from './security/local-security.js';
@@ -62,7 +63,8 @@ async function bootstrap() {
       }
       try {
         await prisma.$queryRaw`SELECT 1`;
-        return res.status(200).json({ status: 'ok' });
+        const proof=ingressHealthProof(process.env,req.headers);
+        return res.status(200).json(proof?{status:'ok',ingress:proof}:{status:'ok'});
       } catch {
         return res.status(503).json({ code: 'SERVICE_UNAVAILABLE', message: 'Service unavailable' });
       }
