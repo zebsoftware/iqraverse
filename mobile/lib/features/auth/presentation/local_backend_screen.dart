@@ -25,6 +25,9 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   bool _verifying = false;
   bool _hidePassword = true;
   bool _recovering = false;
+  Map<String, dynamic> _capabilities = {};
+  DateTime? _resendAt;
+  bool _available(String key) => !LocalBackendSession.production || _capabilities[key] == true;
   late bool _register = widget.register;
   int _tab = 0;
   DateTime? _lastBack;
@@ -88,7 +91,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
           children: [for (final topic in (subject['topics'] as List? ?? []))
             ListTile(title: Text('${topic['name']}'), subtitle: Text('${topic['chapterName']}'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: LocalBackendSession.production && topic['id'] is String ? () => _openLessons(topic['id'] as String, '${topic['name']}') : null)])),
+              onTap: LocalBackendSession.production && _available('learning') && topic['id'] is String ? () => _openLessons(topic['id'] as String, '${topic['name']}') : null)])),
       ])),
     )));
   }
@@ -121,10 +124,12 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   Future<void> _load() async {
     await session.ensureAccess();
     final account = await session.client.get<Map<String, dynamic>>('me');
-    final variants = LocalBackendSession.staging ? <Map<String, dynamic>>[] : await CatalogRepository(session.client).variants();
+    final caps = LocalBackendSession.production ? (await session.client.get<Map<String, dynamic>>('capabilities')).data ?? <String, dynamic>{} : <String, dynamic>{};
+    final variants = LocalBackendSession.staging || (LocalBackendSession.production && caps['catalog'] != true) ? <Map<String, dynamic>>[] : await CatalogRepository(session.client).variants();
     if (!mounted) return;
     setState(() {
       session.user = account.data ?? session.user;
+      _capabilities = caps;
       _variants = variants;
       _selected = null;
       _subjects = [];
@@ -145,7 +150,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
 
   void _practice() {
     final variant = _selected;
-    if (variant == null || _busy) return;
+    if (variant == null || _busy || !_available('practice')) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
       LivePracticeScreen(session: session, variant: variant)));
   }
@@ -161,7 +166,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         Text('Welcome, ${session.user?['displayName'] ?? 'Student'}'),
         const SizedBox(height: 16),
         Card(child: ListTile(leading: Icon(Icons.school_outlined, color: theme.colorScheme.primary),
-          title: const Text('Active workspace'), subtitle: Text("$name · ${variant['syllabusEdition']}"))),
+          title: const Text('Active examination'), subtitle: Text("$name · ${variant['syllabusEdition']}"))),
         Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Build a strong foundation', style: theme.textTheme.titleLarge),
@@ -172,33 +177,33 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         ))),
         Text('Quick actions', style: theme.textTheme.titleLarge),
         Card(child: ListTile(leading: const Icon(Icons.quiz_outlined), title: const Text('Build my quiz'),
-          subtitle: const Text('Server practice, results and progress'), onTap: _practice)),
+          subtitle: const Text('Practice questions and review your results'), onTap: _available('practice') ? _practice : null)),
         Card(child: ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Mock examination'),
           subtitle: const Text('Fixed pattern · Secure mode'), onTap: () => _openTab(1))),
         Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: const Text('My progress'),
-          subtitle: const Text('Open server practice and load performance'), onTap: _practice)),
+          subtitle: const Text('Review your learning progress'), onTap: _available('practice') ? _practice : null)),
       ]);
     } else if (_tab == 1) {
       children.addAll([
         Text('Full mock examination', style: theme.textTheme.headlineMedium),
         Text(name),
-        if (variant['examCode'] == 'NSCT') const Text('Planned NSCT format: 100 MCQs · 120 minutes · 10 competency areas'),
+        if (variant['examCode'] == 'NSCT') const Text('NSCT practice format: 100 MCQs · 120 minutes · 10 competency areas'),
         const SizedBox(height: 16),
         Text('Before you begin', style: theme.textTheme.titleLarge),
         const ListTile(leading: Icon(Icons.timer_outlined), title: Text('Server-controlled countdown'), subtitle: Text('The deadline continues during interruptions.')),
         const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Secure examination'), subtitle: Text('Three-second grace period; the third counted violation finalizes the attempt.')),
         const ListTile(leading: Icon(Icons.save_outlined), title: Text('Answer saving'), subtitle: Text('Only server-confirmed answers are graded.')),
         const ListTile(leading: Icon(Icons.insights_outlined), title: Text('Results'), subtitle: Text('Overall marks and subject-wise performance after finalization.')),
-        FilledButton(onPressed: _busy || variant['examCode'] != 'NSCT' ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMockScreen(session: session, variant: variant))), child: const Text('Open Test')),
+        FilledButton(onPressed: _busy || !_available('mock') || variant['examCode'] != 'NSCT' ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMockScreen(session: session, variant: variant))), child: const Text('Open Test')),
         const Text('Available when an approved full mock is published.'),
       ]);
     } else if (_tab == 2) {
       children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
         const Text('Select topics, difficulty and question count.'),
-        FilledButton(onPressed: _practice, child: const Text('Build my quiz'))]);
+        FilledButton(onPressed: _available('practice') ? _practice : null, child: const Text('Build my quiz'))]);
     } else if (_tab == 3) {
       children.addAll([Text('Courses', style: theme.textTheme.headlineMedium),
-        const Text('Published courses are not connected yet.')]);
+        const Text('Learning resources will appear here when available.')]);
     } else {
       children.addAll([
         Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineSmall),
@@ -268,12 +273,12 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         return;
       }
       if (_verifying) {
-        if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(_token.text.trim())) {
-          setState(() => _message = 'Enter the complete verification code from your email.');
+        if (!RegExp(LocalBackendSession.production ? r'^[0-9]{6}$' : r'^[a-fA-F0-9]{64}$').hasMatch(_token.text.trim())) {
+          setState(() => _message = 'Enter the verification code from your email.');
           return;
         }
         await _run(() async {
-          await session.verifyEmail(_token.text);
+          await session.verifyEmail(_token.text, email: _email.text);
           if (!mounted) return;
           changeMode(false);
           setState(() => _message = 'Email verified. Sign in to continue.');
@@ -290,6 +295,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
           await session.register(_email.text, _password.text, _name.text);
           if (!mounted) return;
           changeMode(false, verify: true);
+          _resendAt = DateTime.now().add(const Duration(seconds: 60));
           setState(() => _message = 'Check your inbox for your verification code.');
         } else {
           await session.login(_email.text, _password.text);
@@ -353,7 +359,11 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                     if (_verifying || _recovering)
                       TextField(controller: _token, enabled: !_busy, autocorrect: false,
                         enableSuggestions: false,
-                        decoration: const InputDecoration(labelText: 'Verification code', prefixIcon: Icon(Icons.verified_user_outlined))),
+                        keyboardType: _verifying && LocalBackendSession.production ? TextInputType.number : TextInputType.text,
+                        autofillHints: _verifying ? const [AutofillHints.oneTimeCode] : null,
+                        inputFormatters: _verifying && LocalBackendSession.production ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)] : null,
+                        style: _verifying ? theme.textTheme.headlineSmall?.copyWith(letterSpacing: 8) : null,
+                        decoration: InputDecoration(labelText: _verifying && LocalBackendSession.production ? 'Six-digit code' : 'Email code', prefixIcon: const Icon(Icons.verified_user_outlined))),
                     if (!_verifying || _recovering)
                       TextField(controller: _password, enabled: !_busy, obscureText: _hidePassword,
                         autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
@@ -373,7 +383,9 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                       }), child: const Text('Send reset email')),
                     if (_verifying)
                       TextButton(onPressed: _busy ? null : () => _run(() async {
+                        if (_resendAt?.isAfter(DateTime.now()) ?? false) { if (mounted) setState(() => _message = 'Please wait 60 seconds before requesting another code.'); return; }
                         await session.resendVerification(_email.text);
+                        _resendAt = DateTime.now().add(const Duration(seconds: 60));
                         if (mounted) setState(() => _message = 'If eligible, a new code will be sent. Check your inbox and spam folder.');
                       }), child: const Text('Resend code')),
                     if (!_register && !_verifying && !_recovering)
@@ -464,242 +476,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
               const Text('Verify email'),
               TextField(controller: _token, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Verification token from email')),
               OutlinedButton(onPressed: _busy ? null : () => _run(() async {
-                await session.verifyEmail(_token.text);
-                _token.clear();
-                if (mounted) setState(() { _register = false; _message = 'Email verified. You can sign in now.'; });
-              }), child: const Text('Verify email')),
-              TextButton(onPressed: _busy ? null : () => _run(() async {
-                await session.resendVerification(_email.text);
-                if (mounted) setState(() => _message = 'If eligible, a verification email will be sent. Check your inbox.');
-              }), child: const Text('Resend verification')),
-            ],
-            TextButton(onPressed: _busy ? null : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const RecoveryScreen())),
-              child: const Text('Forgot password?')),
-          ] else ...[
-            Text('Welcome, ${user['displayName'] ?? 'Student'}',
-              style: Theme.of(context).textTheme.headlineSmall),
-            Text('${user['email'] ?? ''}'),
-            const SizedBox(height: 16),
-            if (LocalBackendSession.hosted) ...[
-              const Text('Your account is ready. Learning and examinations will become available when published.'),
-              FilledButton(onPressed: _busy ? null : () => _run(() async { await _load(); if (mounted) setState(() => _message = 'Profile updated.'); }), child: const Text('Refresh profile')),
-            ] else ...[
-              FilledButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Reload published examinations')),
-              if (_variants.isEmpty) const Text('No published variants loaded.'),
-            ],
-            for (final variant in _variants)
-              Card(child: ListTile(
-                title: Text('${variant['name']}'),
-                subtitle: Text('${variant['syllabusEdition']}'),
-                onTap: _busy ? null : () => _run(() => _choose(variant)),
-              )),
-            OutlinedButton(onPressed: _busy ? null : () => _run(() async {
-              try { await session.logout(); } finally { _variants = []; }
-            }), child: const Text('Sign out')),
-          ],
-        ],
-      )),
-    );
-  }
-}
-).hasMatch(_token.text.trim())) {
-          setState(() => _message = 'Enter the complete verification code from your email.');
-          return;
-        }
-        await _run(() async {
-          await session.verifyEmail(_token.text);
-          if (!mounted) return;
-          changeMode(false);
-          setState(() => _message = 'Email verified. Sign in to continue.');
-        });
-        return;
-      }
-      if (!_email.text.contains('@') || _password.text.length < 8 ||
-          (_register && _name.text.trim().isEmpty)) {
-        setState(() => _message = 'Enter a valid email, password and required details.');
-        return;
-      }
-      await _run(() async {
-        if (_register) {
-          await session.register(_email.text, _password.text, _name.text);
-          if (!mounted) return;
-          changeMode(false, verify: true);
-          setState(() => _message = 'Check your inbox for your verification code.');
-        } else {
-          await session.login(_email.text, _password.text);
-          _password.clear();
-          if (mounted) setState(() {});
-          await _load();
-        }
-      });
-    }
-
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(Icons.auto_stories_rounded, size: 36, color: theme.colorScheme.primary),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text('IqraVerse', style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
-                    const SizedBox(height: 12),
-                    Text(heading, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text(_recovering ? 'Request a reset email, then enter its code and a new password.' : _verifying
-                        ? 'Enter the code sent to your email address.'
-                        : _register ? 'Start your journey toward exam success.' : 'Sign in to continue your learning journey.',
-                      style: theme.textTheme.bodyMedium),
-                    const SizedBox(height: 28),
-                    if (_busy) const LinearProgressIndicator(),
-                    if (_message != null) Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(_message!),
-                    ),
-                    if (_register && !_verifying) ...[
-                      TextField(controller: _name, enabled: !_busy,
-                        autofillHints: const [AutofillHints.name],
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(labelText: 'Full name', prefixIcon: Icon(Icons.person_outline))),
-                      const SizedBox(height: 16),
-                    ],
-                    TextField(controller: _email, enabled: !_busy,
-                      autofillHints: const [AutofillHints.email],
-                      keyboardType: TextInputType.emailAddress, autocorrect: false,
-                      decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.mail_outline))),
-                    const SizedBox(height: 16),
-                    if (_verifying || _recovering)
-                      TextField(controller: _token, enabled: !_busy, autocorrect: false,
-                        enableSuggestions: false,
-                        decoration: const InputDecoration(labelText: 'Verification code', prefixIcon: Icon(Icons.verified_user_outlined))),
-                    if (!_verifying || _recovering)
-                      TextField(controller: _password, enabled: !_busy, obscureText: _hidePassword,
-                        autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
-                        autocorrect: false, enableSuggestions: false,
-                        decoration: InputDecoration(labelText: 'Password', prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                            onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                            icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined)))),
-                    const SizedBox(height: 24),
-                    FilledButton(onPressed: _busy ? null : submit,
-                      child: Text(_recovering ? 'Reset password' : _verifying ? 'Verify email' : _register ? 'Create account' : 'Sign in')),
-                    if (_recovering)
-                      TextButton(onPressed: _busy ? null : () => _run(() async {
-                        await session.requestPasswordReset(_email.text);
-                        if (mounted) setState(() => _message = 'If eligible, a reset email will be sent.');
-                      }), child: const Text('Send reset email')),
-                    if (_verifying)
-                      TextButton(onPressed: _busy ? null : () => _run(() async {
-                        await session.resendVerification(_email.text);
-                        if (mounted) setState(() => _message = 'If eligible, a new code will be sent. Check your inbox and spam folder.');
-                      }), child: const Text('Resend code')),
-                    if (!_register && !_verifying && !_recovering)
-                      TextButton(onPressed: _busy ? null : () => setState(() { _recovering = true; _message = null; _password.clear(); }), child: const Text('Forgot password?')),
-                    if (!_register && !_verifying && !_recovering)
-                      TextButton(onPressed: _busy ? null : () => changeMode(false, verify: true),
-                        child: const Text('Need to verify your email?')),
-                    const SizedBox(height: 8),
-                    TextButton(onPressed: _busy ? null : () => changeMode(!_register && !_verifying && !_recovering),
-                      child: Text(_register || _verifying || _recovering ? 'Back to sign in' : 'New here? Create an account')),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    _name.dispose();
-    _token.dispose();
-    session.client.close(force: true);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final user = session.user;
-    if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
-    if (LocalBackendSession.hosted && user == null) return _studentAuth(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(LocalBackendSession.hosted ? 'My account' : 'Local backend workspace')),
-      body: SafeArea(child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          if (!LocalBackendSession.hosted) ...[
-            const Text('Debug only · USB loopback · Verified test accounts only'),
-            const SizedBox(height: 16),
-            OutlinedButton(onPressed: _busy ? null : () => _run(_health), child: const Text('Check backend health')),
-          ],
-          if (_busy) const LinearProgressIndicator(),
-          if (_message != null) Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(_message!),
-          ),
-          if (user == null) ...[
-            Text(_register ? 'Register test student' : 'Sign in',
-              style: Theme.of(context).textTheme.headlineSmall),
-            if (_register) TextField(controller: _name,
-              decoration: const InputDecoration(labelText: 'Display name')),
-            TextField(controller: _email, keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email')),
-            TextField(controller: _password, obscureText: true,
-              autocorrect: false, enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Password')),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _busy ? null : () => _run(() async {
-                if (_register) {
-                  await session.register(_email.text, _password.text, _name.text);
-                  if (mounted) {
-                    setState(() {
-                      _register = false;
-                      _message = LocalBackendSession.hosted ? 'Account created. Check your email and enter the verification token below.' : 'Account created. Ask the backend developer to complete test-account verification.';
-                    });
-                  }
-                } else {
-                  await session.login(_email.text, _password.text);
-                  if (LocalBackendSession.hosted) {
-                    if (mounted) setState(() => _message = 'Signed in successfully over Railway HTTPS.');
-                  } else {
-                    await _load();
-                  }
-                }
-                _password.clear();
-              }),
-              child: Text(_register ? 'Register' : 'Sign in'),
-            ),
-            TextButton(onPressed: _busy ? null : () => setState(() => _register = !_register),
-              child: Text(_register ? 'Return to login' : 'Create test account')),
-            if (LocalBackendSession.hosted) ...[
-              const SizedBox(height: 20),
-              const Text('Verify email'),
-              TextField(controller: _token, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Verification token from email')),
-              OutlinedButton(onPressed: _busy ? null : () => _run(() async {
-                await session.verifyEmail(_token.text);
+                await session.verifyEmail(_token.text, email: _email.text);
                 _token.clear();
                 if (mounted) setState(() { _register = false; _message = 'Email verified. You can sign in now.'; });
               }), child: const Text('Verify email')),
