@@ -58,6 +58,8 @@ export const api = {
   refresh,
   logout: (token) => authPost('logout', {}, token),
   me: token => request('/me', { token }),
+  capabilities: token => request('/capabilities', {token,webAuth:true}),
+  updateMe: (token, displayName) => request('/me', {token,method:'PATCH',body:{displayName},webAuth:true}),
   variants: token => request('/exams/variants', { token }),
   subjects: (token, id, edition) => request(`/exams/variants/${enc(id)}/subjects${query({ syllabusVersionId: edition })}`, { token }),
   lessons: (token, topicId) => request(`/learning/topics/${enc(topicId)}/lessons`, { token }),
