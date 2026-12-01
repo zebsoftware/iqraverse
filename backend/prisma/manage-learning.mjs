@@ -66,11 +66,14 @@ async function stage(tx,m,email){
  }
  return {created,existing,published:0};
 }
-async function publish(tx,id,email,notes){
+async function publish(tx,id,email,notes,expectedChecksum){
  await lock(tx);const reviewer=await admin(tx,email);
  const l=await tx.curriculumLesson.findUnique({where:{id},include:{topic:{include:{chapter:{include:{subject:{include:{syllabusVersion:{include:{variant:{include:{exam:true}}}}}}}}}},resourceVersion:{include:{resource:true,source:true}}}});
- check(l&&l.status==='draft','Draft lesson required');
+ check(l,'Lesson required');
  const v=l.resourceVersion,s=l.topic.chapter.subject.syllabusVersion;
+ if(expectedChecksum!==undefined)check(v.checksum===expectedChecksum&&v.checksum===checksum(v),'Reviewed lesson checksum differs');
+ if(expectedChecksum!==undefined&&l.status==='published'){check(v.reviewStatus==='approved'&&v.reviewedById===reviewer&&v.reviewNotes===notes&&v.resource.ownerId!==reviewer&&authorized(v.source)&&s.status==='published'&&s.variant.isActive&&s.variant.exam.isActive,'Existing publication differs from review');return {published:true,lessonId:l.id,version:l.version,alreadyPublished:true};}
+ check(l.status==='draft','Draft lesson required');
  check(s.status==='published'&&s.variant.isActive&&s.variant.exam.isActive,'Published active syllabus required');
  check(v.reviewStatus==='draft'&&v.resource.ownerId!==reviewer&&authorized(v.source),'Independent reviewer and approved source required');
  check(v.checksum===checksum(v),'Draft content checksum changed');
@@ -106,7 +109,7 @@ async function main(){
  const {PrismaClient}=await import('@prisma/client');const {PrismaPg}=await import('@prisma/adapter-pg');
  const db=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})});
  try{
-  const value=await db.$transaction(tx=>mode==='--register-source'?registerSource(tx,source,email):mode==='--apply'?stage(tx,manifest,email):publish(tx,arg,email,notes),{isolationLevel:'Serializable',timeout:120000});
+  const value=await db.$transaction(tx=>mode==='--register-source'?registerSource(tx,source,email):mode==='--apply'?stage(tx,manifest,email):publish(tx,arg,email,notes,process.env.LEARNING_EXPECTED_CHECKSUM),{isolationLevel:'Serializable',timeout:120000});
   console.log(JSON.stringify(value));
  }finally{await db.$disconnect();}
 }
