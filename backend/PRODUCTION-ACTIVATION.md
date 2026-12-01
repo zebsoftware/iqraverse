@@ -9,7 +9,7 @@ Use a private JSON file (not committed). Each file path is relative to the plan 
   "backupReference": "actual backup and restore record",
   "ciReference": "actual successful CI run for deployed commit",
   "ingress": {"reference":"actual ingress review record","privateNetworkTrusted":true,"noPublicDatabase":true,"forwardingReviewed":true},
-  "mail": {"reference":"actual verified domain and independent inbox delivery record","verifiedDomain":true,"independentInboxDelivery":true},
+  "mail": {"reference":"actual permitted inbox delivery record","permittedInboxDelivery":true,"permittedRecipient":"actual Resend account inbox"},
   "syllabusApproval": null,
   "blueprintApproval": null,
   "questions": [],
@@ -19,8 +19,8 @@ Use a private JSON file (not committed). Each file path is relative to the plan 
 ```
 Replace placeholders with real evidence. Set syllabusApproval to real Annexure A review reference when approved; blueprintApproval to actual reviewed 100-item/120-minute evidence, labeled platform scoring +1/0/0; otherwise null. Question entry: {file,sha256} for private release manifest documented in release-private-nsct.mjs. Source entry: {file,sha256,operatorEmail} for authorized learning source manifest. Learning entry: {file,sha256,ownerEmail,reviewerEmail,reviewNotes,allLessonsHumanReviewed:true} for a batch containing only independently human-reviewed lessons, with documented per-lesson review in reviewNotes/evidence. Owner and reviewer must differ. Unreviewed drafts must not be included. The script validates hashes and exact stored lesson content before approval; existing matching published lessons can be retried without rewriting. Separate sources should be registered before lesson batches. No fake test records.
 ## One execution
-Confirm exact CI green, backup/restore, existing production network isolation, no public database TCP proxy, real verified sender and inbox delivery. Railway documents public edge forwarding header overwrite; private network requests bypass edge, so confirm trusted services in that environment. The script makes real TLS health, HTTP redirect/rejection with forged header (no credentials), and admin-denial probes. It cannot independently observe backend forwarded headers or inspect Railway project network settings. Evidence attestations are operator responsibility.
-Keep RAILWAY_HEALTH_ONLY=1 for publication. With the public-mode variables in VIVA-PRODUCTION-CONTRACT.md configured (verified sender, independent secrets, correct host/stage, existing database), run:
+Confirm exact CI green, backup/restore, existing production network isolation, no public database TCP proxy, actual inbox delivery. Team-only with onboarding@resend.dev requires permittedInboxDelivery=true and permittedRecipient matching RESEND_TEST_RECIPIENT exactly; no custom-domain verification needed. Public mode instead requires verifiedDomain=true and independentInboxDelivery=true, with AUTH_EMAIL_DOMAIN_VERIFIED=1 and verified sender. The runtime registration mode is preserved. Railway documents public edge forwarding header overwrite; private network requests bypass edge, so confirm trusted services in that environment. The script makes real TLS health, HTTP redirect/rejection with forged header (no credentials), and admin-denial probes. It cannot independently observe backend forwarded headers or inspect Railway project network settings. Evidence attestations are operator responsibility.
+Keep RAILWAY_HEALTH_ONLY=1 for publication. With the selected team-only or public mode variables in VIVA-PRODUCTION-CONTRACT.md configured (verified sender, independent secrets, correct host/stage, existing database), run:
 ```sh
 node prisma/consolidated-production-release.mjs --apply /private/approved-release.json --confirm-reviewed-production-release
 ```

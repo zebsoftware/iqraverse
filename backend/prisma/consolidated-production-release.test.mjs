@@ -12,3 +12,12 @@ test('activation is per-service, never assumes mock availability',()=>{
  assert.deepEqual(activationFlags({...r,lessonCount:50,totalEligible:100,mockQuotaCoverage:true,blueprintPublished:true}),{STUDENT_CATALOG_ENABLED:'1',STUDENT_LEARNING_ENABLED:'1',STUDENT_PRACTICE_ENABLED:'1',STUDENT_ASSESSMENTS_ENABLED:'0'});
  assert.deepEqual(activationFlags({...r,migrationFailures:1,lessonCount:50,totalEligible:100}),{STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0',STUDENT_ASSESSMENTS_ENABLED:'0'});
 });
+
+test('team-only accepts evidence for exactly the configured permitted inbox, without custom domain',()=>{
+ const recipient='team@example.invalid',p={...base,mail:{reference:'Actual permitted inbox record',permittedInboxDelivery:true,permittedRecipient:recipient,verifiedDomain:false}};
+ assert.equal(validatePlan(p,'team-only',recipient),p);
+ assert.throws(()=>validatePlan(p,'public'));
+ assert.throws(()=>validatePlan(p,'team-only','other@example.invalid'));
+ assert.throws(()=>validatePlan({...p,mail:{...p.mail,permittedInboxDelivery:false}},'team-only',recipient));
+ assert.throws(()=>validatePlan(p,'team-only',null));
+});

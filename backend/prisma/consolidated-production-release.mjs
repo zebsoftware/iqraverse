@@ -9,7 +9,7 @@ import http from 'node:http';
 import https from 'node:https';
 import {PrismaClient} from '@prisma/client';
 import {PrismaPg} from '@prisma/adapter-pg';
-import {studentConfig} from '../src/auth/student-release-policy.mjs';
+import {studentConfig,registrationMode} from '../src/auth/student-release-policy.mjs';
 const host='iqraverse-production-c4667bc0.up.railway.app',root=dirname(fileURLToPath(import.meta.url));
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -18,11 +18,14 @@ const email=x=>typeof x==='string'&&/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(x)&&
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 function readJson(file,max=20*1024*1024){const bytes=readFileSync(file);check(bytes.length<=max,'Private input too large');return {bytes,data:JSON.parse(bytes.toString('utf8'))};}
 function pinned(entry,dir){check(entry&&typeof entry.file==='string'&&hex(entry.sha256),'Manifest path and SHA-256 required');const file=resolve(dir,entry.file);const x=readJson(file);check(digest(x.bytes)===entry.sha256,'Manifest SHA-256 differs from review');return {...entry,file,data:x.data};}
-export function validatePlan(p){
+export function validatePlan(p,mode='public',testRecipient=null){
  check(p&&p.version===1&&email(p.operatorEmail),'Versioned private plan and existing admin operator required');
  check(reference(p.backupReference)&&reference(p.ciReference),'Backup and exact green CI evidence required');
  check(p.ingress&&reference(p.ingress.reference)&&p.ingress.privateNetworkTrusted===true&&p.ingress.noPublicDatabase===true&&p.ingress.forwardingReviewed===true,'Actual ingress/network review evidence required');
- check(p.mail&&reference(p.mail.reference)&&p.mail.verifiedDomain===true&&p.mail.independentInboxDelivery===true,'Verified sender and real inbox delivery evidence required');
+ check(['public','team-only'].includes(mode)&&p.mail&&reference(p.mail.reference),'Registration mode and actual mail review evidence required');
+ if(mode==='public')check(p.mail.verifiedDomain===true&&p.mail.independentInboxDelivery===true,'Verified sender and real independent inbox delivery evidence required');
+ else if(testRecipient)check(p.mail.permittedInboxDelivery===true&&email(p.mail.permittedRecipient)&&p.mail.permittedRecipient.trim().toLowerCase()===testRecipient,'Actual delivery to the configured permitted Resend inbox required');
+ else check(p.mail.verifiedDomain===true&&p.mail.permittedInboxDelivery===true,'Actual permitted inbox delivery and sender verification required');
  for(const k of ['questions','learningSources','learningBatches'])check(Array.isArray(p[k])&&p[k].length<=50,'Invalid manifest collection');
  for(const e of [...p.questions,...p.learningSources,...p.learningBatches])check(e&&typeof e.file==='string'&&hex(e.sha256),'Pinned private input required');
  for(const e of p.learningSources)check(email(e.operatorEmail),'Source reviewer required');
@@ -87,11 +90,14 @@ async function main(){
  if(apply)check(process.env.RAILWAY_HEALTH_ONLY==='1','Restrict public API during publication');
  const url=new URL(process.env.DATABASE_URL);
  check(['postgres:','postgresql:'].includes(url.protocol)&&!['localhost','127.0.0.1','::1'].includes(url.hostname)&&!/(?:ci|demo|test|staging)(?:$|[_-])/i.test(url.pathname.slice(1)),'Production database required');
- const path=resolve(planPath),plan=validatePlan(readJson(path,1024*1024).data),dir=dirname(path);
+ const registration=registrationMode(process.env);
+ check(['public','team-only'].includes(registration),'Production registration mode required');
+ const plannedEnv={...process.env,RAILWAY_HEALTH_ONLY:'0',AUTH_INGRESS_REVIEWED:'1',STUDENT_REGISTRATION_MODE:registration,STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0',STUDENT_ASSESSMENTS_ENABLED:'0'};
+ const cfg=studentConfig(plannedEnv);
+ const path=resolve(planPath),plan=validatePlan(readJson(path,1024*1024).data,registration,cfg.mailTestRecipient),dir=dirname(path);
  const qs=plan.questions.map(e=>pinned(e,dir)),sources=plan.learningSources.map(e=>pinned(e,dir)),batches=plan.learningBatches.map(e=>pinned(e,dir));
  const baseEnv={NSCT_RELEASE_OPERATOR_EMAIL:plan.operatorEmail.trim().toLowerCase(),NSCT_SYLLABUS_APPROVAL_REFERENCE:plan.syllabusApproval||'',NSCT_BLUEPRINT_APPROVAL_REFERENCE:plan.blueprintApproval||''};
- // Validate planned public configuration without changing live settings.
- studentConfig({...process.env,RAILWAY_HEALTH_ONLY:'0',AUTH_INGRESS_REVIEWED:'1',STUDENT_REGISTRATION_MODE:'public',AUTH_EMAIL_DOMAIN_VERIFIED:'1',STUDENT_CATALOG_ENABLED:'0',STUDENT_LEARNING_ENABLED:'0',STUDENT_PRACTICE_ENABLED:'0',STUDENT_ASSESSMENTS_ENABLED:'0'});
+ // Planned configuration was validated without changing live settings.
  const db=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})});
  try{
   const actual=(await db.$queryRaw`SELECT current_database() AS name`)[0].name;
@@ -123,7 +129,7 @@ async function main(){
    }
   }
   const report=await inventory(db),flags=activationFlags(report);
-  const activation={STUDENT_REGISTRATION_MODE:'public',AUTH_EMAIL_DOMAIN_VERIFIED:'1',AUTH_INGRESS_REVIEWED:'1',RAILWAY_HEALTH_ONLY:'0',...flags};
+  const activation={STUDENT_REGISTRATION_MODE:registration,AUTH_EMAIL_DOMAIN_VERIFIED:cfg.mailTestRecipient?'0':'1',AUTH_INGRESS_REVIEWED:'1',RAILWAY_HEALTH_ONLY:'0',...flags};
   studentConfig({...process.env,...activation});
   console.log(JSON.stringify({mode:apply?'apply':'read-only',ingress,stages,report,activation,notice:'Apply variables only after successful exact-commit CI and genuine operator-reviewed evidence. Mock activation remains blocked by lost-session recovery. No environment variables changed by this script.'},null,2));
  }finally{await db.$disconnect();}
