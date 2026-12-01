@@ -209,6 +209,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineSmall),
         Text('${session.user?['email'] ?? ''}'),
         const SizedBox(height: 16),
+        if (LocalBackendSession.production) FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
         Text('Examination preferences', style: theme.textTheme.titleLarge),
         for (final candidate in _variants) Card(child: ListTile(
           title: Text('${candidate['name']}'), subtitle: Text('${candidate['syllabusEdition']}'),
@@ -243,6 +244,70 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     ));
   }
 
+
+  Future<void> _editProfile() async {
+    final controller = TextEditingController(text: session.user?['displayName'] as String? ?? '');
+    String? name;
+    try {
+      name = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: TextField(controller: controller, maxLength: 200, decoration: const InputDecoration(labelText: 'Full name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Save')),
+        ],
+      ));
+    } finally { controller.dispose(); }
+    if (!mounted || name == null || name.isEmpty) return;
+    await _run(() async {
+      await session.ensureAccess();
+      final response = await session.client.patch<Map<String, dynamic>>('me', data: {'displayName': name});
+      if (mounted) setState(() { session.user = response.data ?? session.user; _message = 'Profile updated.'; });
+    });
+  }
+
+  Widget _accountHome(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = session.user?['displayName'] ?? 'Student';
+    return Scaffold(
+      appBar: AppBar(title: const Text('IqraVerse')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
+        if (_busy) const LinearProgressIndicator(),
+        if (_message != null) Text(_message!),
+        if (_tab == 4) ...[
+          const Icon(Icons.account_circle_outlined, size: 72),
+          Text('$name', style: theme.textTheme.headlineSmall),
+          Text('${session.user?['email'] ?? ''}'),
+          const SizedBox(height: 20),
+          FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
+          OutlinedButton(onPressed: _busy ? null : () => _run(() async {
+            try { await session.logout(); } finally {
+              _variants = []; _selected = null; _subjects = []; _capabilities = {}; _catalogLoaded = false; _tab = 0;
+            }
+          }), child: const Text('Sign out')),
+        ] else ...[
+          Text(_tab == 0 ? 'Welcome, $name' : ['Home','Mock examinations','Custom practice','Courses'][_tab], style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 16),
+          if (_tab == 0) ...[
+            const Text('Choose an examination to begin your learning journey.'),
+            const SizedBox(height: 16),
+            if (_variants.isEmpty) const Card(child: ListTile(leading: Icon(Icons.school_outlined), title: Text('No examinations available yet'), subtitle: Text('Published examinations will appear here.'))),
+            for (final variant in _variants) Card(child: ListTile(title: Text('${variant['name']}'), trailing: const Icon(Icons.chevron_right), onTap: _busy ? null : () => _run(() => _choose(variant)))),
+          ] else
+            const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Not available yet'), subtitle: Text('Available after the required learning content is published.'))),
+          const SizedBox(height: 16),
+          OutlinedButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Refresh')),
+        ],
+      ])),
+      bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: _busy ? null : _openTab, destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Test'),
+        NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
+        NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
+        NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+      ]),
+    );
+  }
 
   Widget _studentAuth(BuildContext context) {
     final theme = Theme.of(context);
@@ -421,6 +486,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     final user = session.user;
     if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
     if (LocalBackendSession.hosted && user == null) return _studentAuth(context);
+    if (LocalBackendSession.production && user != null) return _accountHome(context);
     return Scaffold(
       appBar: AppBar(title: Text(LocalBackendSession.hosted ? 'My account' : 'Local backend workspace')),
       body: SafeArea(child: ListView(
