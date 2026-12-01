@@ -27,53 +27,73 @@ export const exams = {
 };
 export const futureFeatures = [
   [
+    "Four-exam preparation",
+    "30%",
+    "NSCT and MDCAT full-length mocks; NAT-IE and IELTS Academic reading starter practice and labeled short timed tests."
+  ],
+  [
+    "Student learning workspace",
+    "30%",
+    "Syllabus, reviewed lessons, custom practice, secure timed tests, results and topic accuracy."
+  ],
+  [
+    "Accounts and free courses",
+    "30%",
+    "Email accounts, web and mobile student access, instructor submissions, admin review and free enrollment with progress."
+  ],
+  [
     "AI study assistant",
     "60%",
-    "Ask academic questions, receive grounded explanations and citations."
+    "Academic question answering using approved study sources, citations and uncertainty handling; local-model feasibility testing."
   ],
   [
     "AI practice builder",
     "60%",
-    "Generate provisional questions separately from reviewed assessments."
+    "Generate clearly labeled provisional practice. Only human-reviewed items can enter verified assessments."
   ],
   [
-    "Advanced analytics",
+    "Expanded NAT and IELTS reading",
     "60%",
-    "Weighted topic insights after formula validation."
+    "Add verified NAT variants and richer IELTS reading tasks within reviewed content and available capacity."
   ],
   [
-    "Expanded NAT & IELTS reading",
+    "Better learning insights",
     "60%",
-    "Verified variants and richer reading tasks."
+    "Validated weighted topic metrics and targeted revision recommendations; preserve historic marks."
   ],
   [
-    "Google sign-in & phone OTP",
-    "60–100%",
-    "After provider and security review; timing not fixed."
-  ],
-  [
-    "IELTS listening, writing & speaking",
+    "Course marketplace prototype",
     "100%",
-    "Scope and grading validation to be agreed."
+    "Free and simulated-paid instructor products, sandbox checkout and simulated commissions. No actual charges or payouts."
   ],
   [
-    "Marketplace & sandbox checkout",
+    "Exam coverage and content quality",
     "100%",
-    "Simulated paid courses and instructor commissions; no real charges."
+    "Expand NAT and IELTS exam-specific formats after verification; improve all four exam banks and lessons."
   ],
   [
-    "Personal PDF assistant",
-    "100% · conditional",
-    "Private document retrieval after security and capacity gates."
-  ],
-  [
-    "Notifications",
+    "AI quality and release hardening",
     "100%",
-    "Learning and account updates."
+    "Improve retrieval evaluation, access control, cross-platform reliability, accessibility and final integration testing."
   ],
   [
-    "Advanced AI & release hardening",
+    "Account and learning notifications",
     "100%",
-    "Evaluation, reliability and final integration tests."
+    "Essential in-app updates; external delivery only if supported and affordable."
+  ],
+  [
+    "Google sign-in and phone OTP",
+    "Conditional",
+    "Consider at 60–100% after provider, budget and security review. Email accounts remain the core."
+  ],
+  [
+    "IELTS listening, writing and speaking",
+    "Conditional",
+    "Consider selected formats at 100% only with adequate resources and validated scoring. No official band estimates."
+  ],
+  [
+    "Personal PDF study assistant",
+    "Conditional",
+    "Private document retrieval after core workflows, permission isolation, deletion and hardware feasibility checks."
   ]
 ];

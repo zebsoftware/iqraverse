@@ -8,7 +8,7 @@ export async function request(path, {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-  if (webAuth) {
+  if (webAuth || method !== 'GET') {
     headers['X-IqraVerse-Client'] = 'web';
     headers['X-IqraVerse-Csrf'] = '1';
   }

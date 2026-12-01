@@ -15,12 +15,10 @@ const nextConfig = {
   reactStrictMode: true,
 
   async rewrites() {
-    return [
-      {
-        source: '/api/v1/:path*',
-        destination: `${backendOrigin}/api/v1/:path*`,
-      },
-    ];
+    // Preserve the existing local demo rewrite; production uses the protected route handler.
+    return backendOrigin === 'http://127.0.0.1:3001'
+      ? { beforeFiles: [{ source: '/api/v1/:path*', destination: `${backendOrigin}/api/v1/:path*` }] }
+      : { beforeFiles: [] };
   },
 };
 
