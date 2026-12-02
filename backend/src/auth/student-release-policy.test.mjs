@@ -96,3 +96,16 @@ test('public production registration explicitly opens all valid emails without t
  assert.equal(studentConfig(team).registration,'team-only');assert.equal(studentEmailAllowed('team@example.invalid',team),true);assert.equal(studentEmailAllowed('other@example.invalid',team),false);
  assert.equal(studentEmailAllowed('other@example.invalid',{...v,STUDENT_REGISTRATION_MODE:'invalid'}),false);
 });
+
+import {passwordEmailAllowed} from './student-release-policy.mjs';
+test('Google public enrollment preserves password allowlist and rejects missing client ID',()=>{
+ const v={...env,STUDENT_API_STAGE:'native-viva-v1',AUTH_PUBLIC_HOST:'iqraverse-production-c4667bc0.up.railway.app',STUDENT_REGISTRATION_MODE:'google-public',AUTH_GOOGLE_ENABLED:'1',AUTH_GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',VIVA_STUDENT_EMAILS:'team@example.invalid',AUTH_EMAIL_FROM:'onboarding@resend.dev',RESEND_TEST_RECIPIENT:'team@example.invalid',STUDENT_CATALOG_ENABLED:'1',STUDENT_LEARNING_ENABLED:'1',STUDENT_PRACTICE_ENABLED:'1'};
+ const c=studentConfig(v),headers={...h,host:c.host};
+ assert.equal(studentEmailAllowed('new@gmail.com',v),true);
+ assert.equal(passwordEmailAllowed('new@gmail.com',v),false);
+ assert.equal(passwordEmailAllowed('team@example.invalid',v),true);
+ assert.equal(studentRoute('POST','/api/v1/auth/google',headers,c),'auth');
+ assert.equal(studentRoute('POST','/api/v1/auth/google',headers,{...c,googleEnabled:false}),'unavailable');
+ assert.throws(()=>studentConfig({...v,AUTH_GOOGLE_CLIENT_ID:''}));
+ assert.throws(()=>studentConfig({...v,AUTH_GOOGLE_ENABLED:'0'}));
+});

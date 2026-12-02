@@ -33,5 +33,5 @@ test('preflight denies spoofed forwarding and unexpected admin exposure',async()
 });
 test('actual CI database auth schema is ready before curriculum seed',{skip:process.env.CI!=='true'},async()=>{
  const u=new URL(process.env.DATABASE_URL);assert.ok(['127.0.0.1','localhost'].includes(u.hostname)&&u.pathname==='/iqraverse_ci');
- const r=await checkAuthDatabase(process.env.DATABASE_URL);assert.equal(r.appliedMigrations,10);assert.equal(r.contentRequired,false);
+ const r=await checkAuthDatabase(process.env.DATABASE_URL);assert.equal(r.appliedMigrations,11);assert.equal(r.contentRequired,false);
 });

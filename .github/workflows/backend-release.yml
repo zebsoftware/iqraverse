@@ -47,7 +47,7 @@ jobs:
       - run: node --test prisma/activate-auth-only.test.mjs
       - run: node prisma/test-release-http.mjs --team-only
       - run: node prisma/seed-nsct.mjs
-      - run: node --test src/auth/student-release-policy.test.mjs src/auth/account-mail.test.mjs src/security/study-access.test.mjs
+      - run: node --test src/auth/student-release-policy.test.mjs src/auth/google-identity.test.mjs src/auth/account-mail.test.mjs src/security/study-access.test.mjs
       - run: |
           node src/auth/production-auth-policy.mjs --self-test
           node src/attempts/nsct-mock-production-core.mjs --self-test
