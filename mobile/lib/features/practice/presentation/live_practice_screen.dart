@@ -90,13 +90,14 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
       body: SafeArea(child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Published server content · local development connection'),
+          if (!LocalBackendSession.production) const Text('Development connection'),
           if (_busy) const LinearProgressIndicator(),
           if (_error != null) Text(_error!),
           if (result != null) ...[
             Text('${result['earnedMarks']} / ${result['availableMarks']}',
               style: Theme.of(context).textTheme.displaySmall),
             const Text('Server-graded practice result'),
+            if (result['contentQuality'] == 'provisional') const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Provisional score'), subtitle: Text('Some source answers have not been independently verified.'))),
             for (final review in (result['review'] as List? ?? []))
               Card(child: ListTile(title: Text('${review['gradingStatus']}'),
                 subtitle: Text('${review['explanation'] ?? ''}'))),
@@ -105,6 +106,8 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
             }), child: const Text('New practice')),
           ] else if (attempt != null && item != null) ...[
             Text('Question ${_index + 1} of ${items.length} · ${_answers.length} saved'),
+            LinearProgressIndicator(value: _answers.length / items.length),
+            if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
             const SizedBox(height: 16),
             Text('${item['prompt']}', style: Theme.of(context).textTheme.titleLarge),
             for (final option in (item['options'] as List))
@@ -179,7 +182,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               Text('Questions: $_count'),
               Slider(value: _count.toDouble(), min: 1, max: 100, divisions: 99,
                 onChanged: _busy ? null : (value) => setState(() { _count = value.round(); _key = null; })),
-              FilledButton(onPressed: _busy || _topics.isEmpty ? null : () => _run(_start), child: const Text('Start server practice')),
+              FilledButton(onPressed: _busy || _topics.isEmpty ? null : () => _run(_start), child: const Text('Start practice')),
             ] else const Text('Server practice is currently available for NSCT only.'),
           ],
           if (attempt == null || result != null) ...[

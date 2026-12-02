@@ -27,6 +27,7 @@ abstract final class AppTheme {
       filledButtonTheme: _buttonTheme(),
       cardTheme: CardThemeData(
         elevation: 0,
+        color: AppColors.darkSurface,
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),

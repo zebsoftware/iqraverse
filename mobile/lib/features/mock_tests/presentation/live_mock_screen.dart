@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +29,7 @@ class LiveMockScreen extends StatefulWidget {
 class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObserver {
   static const _secure = MethodChannel('iqraverse/secure_window');
   late final _repo = MockRepository(widget.session.client);
-  final _key = _uuid();
+  String _key = _uuid();
   final _elapsed = Stopwatch()..start();
   final _snapshotClock = Stopwatch();
   final _pending = <String>[];
@@ -70,7 +71,24 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     finally { if (mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _persist() async {
+    await widget.session.writeMockState(jsonEncode({'id': _id, 'key': _key, 'pending': _pending}));
+  }
+
   Future<void> _load() async {
+    final saved = await widget.session.readMockState();
+    if (saved != null) {
+      final state = jsonDecode(saved) as Map;
+      _key = state['key'] as String? ?? _key;
+      final id = state['id'] as String?;
+      if (id != null) {
+        await _setSecure(true);
+        _pending..clear()..addAll((state['pending'] as List? ?? []).cast<String>());
+        await _apply(await _repo.resume(id));
+        if (_active) await _sync();
+        return;
+      }
+    }
     final rows = await _repo.blueprints(widget.variant['id'] as String, widget.variant['activeSyllabusId'] as String);
     for (final b in rows) {
       final sections = b['sections'];
@@ -88,6 +106,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
 
   Future<void> _start() async {
     if (!_protected) await _setSecure(true);
+    await _persist();
     final attempt = await _repo.start(_blueprint!['id'] as String, _key);
     await _apply(attempt);
   }
@@ -103,20 +122,23 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     for (final row in a['savedAnswers'] as List? ?? []) {
       _answers[row['itemId'] as String] = row['answer'] as String;
     }
-    if (_finalized) await _fetchResult();
+    if (_finalized) { await _fetchResult(); } else { await _persist(); }
   }
 
   Future<void> _fetchResult() async {
     _finalized = true;
     _result = await _repo.result(_id!);
+    await widget.session.clearMockState();
     if (_protected) await _setSecure(false);
   }
 
   Future<void> _sync() async {
     if (_id == null) return;
     while (_pending.isNotEmpty && !_finalized) {
+      await _persist();
       final reply = await _repo.reportScreenAway(_id!, _pending.first);
       _pending.removeAt(0);
+      await _persist();
       _violations = (reply['integrity'] as Map?)?['countedViolations'] as int? ?? _violations;
       if (reply['status'] != 'active') { await _fetchResult(); return; }
     }
@@ -174,6 +196,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
         if (_error != null) Text(_error!),
         if (_result != null) ...[
           Text('Server-graded result', style: theme.textTheme.headlineSmall),
+          if (_result!['contentQuality'] == 'provisional') const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Provisional score'), subtitle: Text('Some source answers have not been independently verified.'))),
           Text('${_result!['earnedMarks']} / ${_result!['availableMarks']}', style: theme.textTheme.displayMedium),
           Text('Completion: ${_result!['completionReason'] ?? 'submitted'}'),
           Text('Subject-wise performance', style: theme.textTheme.titleLarge),
@@ -198,6 +221,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
         ] else if (_active && item != null) ...[
           Text('Question ${_index + 1} / ${_items.length} · ${_answers.length} saved'),
           Text('Counted screen-away events: $_violations / 3'),
+          if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
           LinearProgressIndicator(value: (_answers.length / _items.length).clamp(0.0,1.0).toDouble()),
           Wrap(spacing: 5, children: [for (var i = 0; i < _items.length; i++) ChoiceChip(
             label: Text('${i+1}${_answers.containsKey(_items[i]['id']) ? ' ✓' : ''}'),
@@ -224,7 +248,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           Text('100 MCQs · 120 minutes', style: theme.textTheme.headlineSmall),
           const Text('The server controls the deadline and marks. Leaving the app for three seconds may count as a violation. The third counted event finalizes the examination.'),
           CheckboxListTile(value: _accepted, onChanged: _busy ? null : (v) => setState(() => _accepted = v ?? false), title: const Text('I have read the instructions')),
-          if (_blueprint == null) const Text('No published full mock available.'),
+          if (_blueprint == null && !_busy) const Text('No published full mock available. Refresh to retry.'),
           OutlinedButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Refresh available test')),
           FilledButton(onPressed: _busy || !_accepted || _blueprint == null ? null : () => _run(_start), child: const Text('Start Test')),
         ],

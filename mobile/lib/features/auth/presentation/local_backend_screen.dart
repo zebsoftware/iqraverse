@@ -6,6 +6,7 @@ import '../../curriculum/data/catalog_repository.dart';
 import '../../practice/presentation/live_practice_screen.dart';
 import '../../mock_tests/presentation/live_mock_screen.dart';
 import 'auth_screen.dart';
+import '../../practice/data/live_practice_repository.dart';
 
 class LocalBackendScreen extends StatefulWidget {
   const LocalBackendScreen({super.key, this.register = false});
@@ -113,6 +114,41 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     }
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (LocalBackendSession.production) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run(() async {
+          if (await session.restore()) await _load();
+        });
+      });
+    }
+  }
+
+  Future<void> _progress() async {
+    final v = _selected;
+    if (v == null) return;
+    await _run(() async {
+      final repo = LivePracticeRepository(session);
+      final data = await repo.progress(v['id'] as String, v['activeSyllabusId'] as String);
+      final history = await repo.history(v['id'] as String, v['activeSyllabusId'] as String);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
+        appBar: AppBar(title: const Text('My progress')),
+        body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+          Text('Topic performance', style: Theme.of(context).textTheme.headlineSmall),
+          for (final t in data['topics'] as List? ?? [])
+            Card(child: ListTile(title: Text('${t['topicName']}'), subtitle: Text('${t['distinctAnswered']} answered · ${t['status']}'), trailing: Text(t['accuracy'] == null ? '—' : "${t['accuracy']}%"))),
+          Text('Recent practice', style: Theme.of(context).textTheme.titleLarge),
+          if ((history['items'] as List? ?? []).isEmpty) const Text('Complete a practice session to see your results.'),
+          for (final r in history['items'] as List? ?? [])
+            Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: Text("${r['earnedMarks']} / ${r['availableMarks']}"), subtitle: Text('${r['submittedAt']}'))),
+        ])),
+      )));
+    });
+  }
+
   Future<void> _health() async {
     final response = await session.client.get<Map<String, dynamic>>('health');
     if (response.data?['status'] != 'ok') {
@@ -135,6 +171,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
       _subjects = [];
       _catalogLoaded = false;
     });
+    if (LocalBackendSession.production && variants.length == 1) await _choose(variants.single);
   }
 
   Future<void> _choose(Map<String, dynamic> variant) async {
@@ -162,26 +199,47 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     final children = <Widget>[];
     if (_tab == 0) {
       children.addAll([
-        Text('Ready to learn?', style: theme.textTheme.headlineMedium),
+        Text('Your study space', style: theme.textTheme.headlineMedium),
         Text('Welcome, ${session.user?['displayName'] ?? 'Student'}'),
         const SizedBox(height: 16),
         Card(child: ListTile(leading: Icon(Icons.school_outlined, color: theme.colorScheme.primary),
           title: const Text('Active examination'), subtitle: Text("$name · ${variant['syllabusEdition']}"))),
-        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Build a strong foundation', style: theme.textTheme.titleLarge),
-            const Text('Explore your published syllabus and practice at your own pace.'),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _study, child: const Text('Explore syllabus')),
-          ],
-        ))),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(colors: [Color(0xFF293344), Color(0xFF161B22)]),
+            border: Border.all(color: const Color(0xFF394353)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.auto_stories_rounded, size: 36, color: Color(0xFFED986E)),
+            const SizedBox(height: 16),
+            Text('Learn with purpose.', style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white)),
+            const SizedBox(height: 8),
+            const Text('Explore your syllabus, strengthen your knowledge and practice at your own pace.', style: TextStyle(color: Color(0xFFD1D5DB))),
+            const SizedBox(height: 18),
+            FilledButton.icon(onPressed: _study, icon: const Icon(Icons.arrow_forward), label: const Text('Explore syllabus')),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${_subjects.length}', style: theme.textTheme.headlineMedium),
+            const Text('Subjects'),
+          ])))),
+          const SizedBox(width: 10),
+          Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${_subjects.fold<int>(0, (n, s) => n + ((s['topics'] as List?)?.length ?? 0))}', style: theme.textTheme.headlineMedium),
+            const Text('Syllabus topics'),
+          ])))),
+        ]),
         Text('Quick actions', style: theme.textTheme.titleLarge),
         Card(child: ListTile(leading: const Icon(Icons.quiz_outlined), title: const Text('Build my quiz'),
           subtitle: const Text('Practice questions and review your results'), onTap: _available('practice') ? _practice : null)),
         Card(child: ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Mock examination'),
           subtitle: const Text('Fixed pattern · Secure mode'), onTap: () => _openTab(1))),
         Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: const Text('My progress'),
-          subtitle: const Text('Review your learning progress'), onTap: _available('practice') ? _practice : null)),
+          subtitle: const Text('Review your learning progress'), onTap: _available('practice') ? _progress : null)),
       ]);
     } else if (_tab == 1) {
       children.addAll([
@@ -195,7 +253,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         const ListTile(leading: Icon(Icons.save_outlined), title: Text('Answer saving'), subtitle: Text('Only server-confirmed answers are graded.')),
         const ListTile(leading: Icon(Icons.insights_outlined), title: Text('Results'), subtitle: Text('Overall marks and subject-wise performance after finalization.')),
         FilledButton(onPressed: _busy || !_available('mock') || variant['examCode'] != 'NSCT' ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMockScreen(session: session, variant: variant))), child: const Text('Open Test')),
-        const Text('Available when an approved full mock is published.'),
+        if (!_available('mock')) const Text('Mock examinations are temporarily unavailable.'),
       ]);
     } else if (_tab == 2) {
       children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
@@ -203,7 +261,8 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         FilledButton(onPressed: _available('practice') ? _practice : null, child: const Text('Build my quiz'))]);
     } else if (_tab == 3) {
       children.addAll([Text('Courses', style: theme.textTheme.headlineMedium),
-        const Text('Learning resources will appear here when available.')]);
+        const Text('Study published lessons by subject and topic.'),
+        for (final subject in _subjects) Card(child: ExpansionTile(leading: const Icon(Icons.menu_book_outlined), title: Text('${subject['name']}'), children: [for (final topic in subject['topics'] as List? ?? []) ListTile(title: Text('${topic['name']}'), trailing: const Icon(Icons.chevron_right), onTap: _available('learning') ? () => _openLessons(topic['id'] as String, '${topic['name']}') : null)]))]);
     } else {
       children.addAll([
         Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineSmall),

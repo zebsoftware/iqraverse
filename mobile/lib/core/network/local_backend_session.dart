@@ -83,7 +83,7 @@ class LocalBackendSession {
       throw const FormatException('Invalid session response.');
     }
     final roles = account['roles'];
-    if (roles is! List || !roles.contains('student')) {
+    if (roles is! List || roles.length != 1 || roles.single != 'student') {
       throw StateError('Student account required.');
     }
     await _storage.write(key: _key, value: refresh);
@@ -91,6 +91,18 @@ class LocalBackendSession {
     user = account;
     _expires = DateTime.now().add(Duration(seconds: ttl));
   }
+
+  Future<bool> restore() async {
+    _check();
+    if (await _storage.read(key: _key) == null) return false;
+    await _rotate();
+    return true;
+  }
+
+  String get _mockKey => '$_key.mock.${user?['id']}';
+  Future<String?> readMockState() => _storage.read(key: _mockKey);
+  Future<void> writeMockState(String value) => _storage.write(key: _mockKey, value: value);
+  Future<void> clearMockState() => _storage.delete(key: _mockKey);
 
   Future<void> ensureAccess() async {
     _check();
@@ -158,7 +170,7 @@ class LocalBackendSession {
         'INTERNAL_ERROR' => 'Something went wrong. Please try again later.',
         'TRANSPORT_DENIED' => 'The server rejected this authentication transport.',
         'SERVICE_UNAVAILABLE' => 'Service temporarily unavailable. If registering, try resending verification before trying again.',
-        'INSUFFICIENT_QUESTION_BANK' => 'Not enough approved questions for these filters.',
+        'INSUFFICIENT_QUESTION_BANK' => 'Not enough eligible questions for these filters. Try more topics or fewer questions.',
         'ACTIVE_SECURE_MOCK' => 'Finish the active secure mock first.',
         'UNAUTHENTICATED' || 'INVALID_SESSION' => 'Session expired. Sign in again.',
         _ => 'Request failed. Check the connected backend and try again.',
