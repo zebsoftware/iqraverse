@@ -1,0 +1,114 @@
+import 'package:material_ui/material_ui.dart';
+import '../../../core/network/local_backend_session.dart';
+
+/// A topic reader backed only by authorized, published server lessons.
+class TopicLearningScreen extends StatefulWidget {
+  const TopicLearningScreen({super.key, required this.session, required this.topicId, required this.title});
+  final LocalBackendSession session;
+  final String topicId;
+  final String title;
+
+  @override
+  State<TopicLearningScreen> createState() => _TopicLearningScreenState();
+}
+
+class _TopicLearningScreenState extends State<TopicLearningScreen> {
+  late Future<List<Map<String, dynamic>>> _lessons;
+
+  @override
+  void initState() {
+    super.initState();
+    _lessons = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    await widget.session.ensureAccess();
+    final response = await widget.session.client.get<List<dynamic>>(
+      'learning/topics/${Uri.encodeComponent(widget.topicId)}/lessons',
+    );
+    final rows = response.data;
+    if (rows == null) throw const FormatException('Missing lesson list');
+    final details = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final id = (row as Map)['id'] as String;
+      await widget.session.ensureAccess();
+      final detail = await widget.session.client.get<Map<String, dynamic>>(
+        'learning/lessons/${Uri.encodeComponent(id)}',
+      );
+      if (detail.data == null) throw const FormatException('Missing lesson detail');
+      details.add(detail.data!);
+    }
+    return details;
+  }
+
+  void _retry() => setState(() => _lessons = _load());
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Topic overview'), actions: [
+        IconButton(onPressed: _retry, icon: const Icon(Icons.refresh), tooltip: 'Refresh lessons'),
+      ]),
+      body: SafeArea(child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _lessons,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.info_outline, size: 48),
+                const SizedBox(height: 12),
+                Text(LocalBackendSession.safeError(snapshot.error!), textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _retry, child: const Text('Try again')),
+              ],
+            )));
+          }
+          final lessons = snapshot.data ?? [];
+          return ListView(padding: const EdgeInsets.all(20), children: [
+            Text('STUDY NOTES', style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
+            const SizedBox(height: 8),
+            Text(widget.title, style: theme.textTheme.headlineMedium),
+            const SizedBox(height: 12),
+            Text('${lessons.length} published lessons'),
+            const SizedBox(height: 20),
+            if (lessons.isEmpty) Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.menu_book_outlined, size: 32),
+                const SizedBox(height: 12),
+                Text('Study material not published yet', style: theme.textTheme.titleLarge),
+                const Text('This topic is in the syllabus, but its full explanation is not available yet.'),
+              ],
+            ))),
+            for (final lesson in lessons) ...[
+              Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${lesson['title'] ?? ''}', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  if ('${lesson['summary'] ?? ''}'.trim().isNotEmpty) Text('${lesson['summary']}', style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  if ('${lesson['bodyText'] ?? ''}'.trim().isEmpty)
+                    const Text('Full explanation not available.')
+                  else
+                    for (final paragraph in '${lesson['bodyText']}'.split(RegExp(r'\n\s*\n')))
+                      Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(paragraph, style: theme.textTheme.bodyLarge?.copyWith(height: 1.65))),
+                  const Divider(),
+                  Text('Source: ${lesson['sourceTitle'] ?? 'Not specified'}', style: theme.textTheme.bodySmall),
+                ],
+              ))),
+              const SizedBox(height: 8),
+            ],
+          ]);
+        },
+      )),
+    );
+  }
+}

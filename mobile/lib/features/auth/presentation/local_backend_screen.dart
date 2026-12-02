@@ -6,6 +6,7 @@ import '../../curriculum/data/catalog_repository.dart';
 import '../../practice/presentation/live_practice_screen.dart';
 import '../../mock_tests/presentation/live_mock_screen.dart';
 import 'auth_screen.dart';
+import '../../courses/presentation/topic_learning_screen.dart';
 import '../../practice/data/live_practice_repository.dart';
 
 class LocalBackendScreen extends StatefulWidget {
@@ -50,38 +51,10 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Press back again to exit')));
   }
   Future<void> _openLessons(String topicId, String title) async {
-    await _run(() async {
-      await session.ensureAccess();
-      final response = await session.client.get<List<dynamic>>('learning/topics/${Uri.encodeComponent(topicId)}/lessons');
-      final lessons = response.data ?? [];
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-          if (lessons.isEmpty) const Text('No published lessons for this topic yet.'),
-          for (final lesson in lessons)
-            Card(child: ListTile(title: Text('${lesson['title']}'), subtitle: Text('${lesson['summary']}'),
-              onTap: () async {
-                try {
-                  await session.ensureAccess();
-                  final detail = await session.client.get<Map<String, dynamic>>('learning/lessons/${Uri.encodeComponent(lesson['id'] as String)}');
-                  if (!context.mounted) return;
-                  final data = detail.data ?? {};
-                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-                    appBar: AppBar(title: Text('${data['title'] ?? ''}')),
-                    body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
-                      Text('${data['bodyText'] ?? ''}'),
-                      const SizedBox(height: 24),
-                      Text('Source: ${data['sourceTitle'] ?? ''}'),
-                    ])),
-                  )));
-                } catch (error) {
-                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LocalBackendSession.safeError(error))));
-                }
-              })),
-        ])),
-      )));
-    });
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TopicLearningScreen(session: session, topicId: topicId, title: title),
+    ));
   }
 
   void _study() {
