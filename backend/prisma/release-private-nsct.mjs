@@ -1,3 +1,4 @@
+import {contentAdmin} from './content-admin-identity.mjs';
 // Offline production-only release tool for PRIVATE, individually human-reviewed items.
 // Never commit input manifest, answer keys, credentials or private review evidence.
 // --apply creates approved versions but does not publish the syllabus or enable public APIs.
@@ -37,7 +38,7 @@ async function release(db,m,checksum,operatorEmail){
  return db.$transaction(async tx=>{
   await tx.$queryRaw`SELECT 1::int FROM pg_advisory_xact_lock(37123001)`;
   async function reviewer(email){
-   const user=await tx.user.findFirst({where:{email:email.trim().toLowerCase(),status:'active',emailVerifiedAt:{not:null},roles:{some:{revokedAt:null,role:{name:'admin'}}}},select:{id:true}});
+   const user=await contentAdmin(tx,email.trim().toLowerCase());
    check(user,'A named reviewer/operator is not a verified active admin');return user.id;
   }
   const operator=await reviewer(operatorEmail),sourceReviewer=await reviewer(m.sourceReviewerEmail);
