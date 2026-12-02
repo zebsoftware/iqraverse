@@ -7,6 +7,7 @@ import {publicItem,gradePractice} from './practice-core.mjs';
 import * as argon2 from 'argon2';
 import {takeAuthBudget} from '../auth/production-rate.mjs';
 import {studentConfig,studentEmailAllowed} from '../auth/student-release-policy.mjs';
+import {provisionalEnabled,provisionalWhere,provisionalTrail,provisionalEligible} from './provisional-bank.mjs';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail=(code,message=code)=>{throw Object.assign(Error(message),{code});};
 const check=(v,code)=>{if(!v)fail(code);};
@@ -76,8 +77,9 @@ export function createMock(db,auth,body,key){
     check(count<b.retakeLimit,'RETAKE_LIMIT');
   }
   const rows=await tx.questionVersion.findMany({where:{status:'approved',isCurrent:true,format:'single_select',source:{code:{not:{startsWith:'NSCT_ORIGINAL_FIXTURE'}},rightsStatus:'authorized',reviewedAt:{not:null},reviewedById:{not:null},rightsEvidence:{not:null}},question:{scope:'platform',topic:{chapter:{subject:{syllabusVersionId:b.syllabusVersionId}}}},stagingRecords:{some:{reviewStatus:'approved',parserOutcome:'valid',batch:{status:'completed',parserVersion:'private-reviewed-v1'}}}},include:{source:true,question:{include:{topic:{include:{chapter:{include:{subject:true}}}}}},reviews:{orderBy:[{createdAt:'desc'},{id:'desc'}],take:1},stagingRecords:{where:{reviewStatus:'approved',parserOutcome:'valid',batch:{status:'completed',parserVersion:'private-reviewed-v1'}},include:{batch:true}}}});
-  const candidates=rows.map(r=>({...r,topicId:r.question.topicId,subjectCode:r.question.topic.chapter.subject.code,variantId:b.variantId,syllabusVersionId:b.syllabusVersionId,scope:r.question.scope,rightsStatus:r.source.rightsStatus,rightsReviewed:Boolean(r.source.reviewedAt&&r.source.reviewedById&&r.source.rightsEvidence?.trim()),contentReviewed:r.reviews[0]?.decision==='approve'&&r.stagingRecords.some(st=>st.batch.sourceId===r.sourceId&&st.batch.inputChecksum===r.source.checksum&&st.topicId===r.question.topicId&&st.fingerprint===r.fingerprint)}));
-  const items=assembleMock(candidates,{published:true,variantId:b.variantId,syllabusVersionId:b.syllabusVersionId},randomInt);
+  const provisional=provisionalEnabled()?await tx.questionVersion.findMany({where:{...provisionalWhere,format:'single_select',question:{scope:'platform',topic:{chapter:{subject:{syllabusVersionId:b.syllabusVersionId}}}}},include:{source:true,question:{include:{topic:{include:{chapter:{include:{subject:true}}}}}},stagingRecords:provisionalTrail}}):[];
+  const candidates=[...rows,...provisional.filter(provisionalEligible).map(r=>({...r,provisional:true,reviews:[]}))].map(r=>({...r,topicId:r.question.topicId,subjectCode:r.question.topic.chapter.subject.code,variantId:b.variantId,syllabusVersionId:b.syllabusVersionId,scope:r.question.scope,rightsStatus:r.source.rightsStatus,rightsReviewed:Boolean(r.source.reviewedAt&&r.source.reviewedById&&r.source.rightsEvidence?.trim()),contentReviewed:r.reviews[0]?.decision==='approve'&&r.stagingRecords.some(st=>st.batch.sourceId===r.sourceId&&st.batch.inputChecksum===r.source.checksum&&st.topicId===r.question.topicId&&st.fingerprint===r.fingerprint)}));
+  const items=assembleMock(candidates,{published:true,variantId:b.variantId,syllabusVersionId:b.syllabusVersionId,allowProvisional:provisionalEnabled()},randomInt);
   const byCode=new Map(b.sections.map(x=>[x.subject.code,x.subject]));
   const assessment=await tx.assessment.create({data:{variantId:b.variantId,syllabusVersionId:b.syllabusVersionId,blueprintId:b.id,mode:'mock',items:{create:items.map((i,n)=>({questionId:i.questionId,questionVersionId:i.questionVersionId,position:n+1}))}}});
   const startedAt=await time(tx),deadlineAt=new Date(startedAt.getTime()+b.durationSeconds*1000);

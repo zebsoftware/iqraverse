@@ -2,6 +2,7 @@
 // Proposed NSCT platform rules: 100 single-select items, 7200 seconds, +1/0/0.
 // Requires reviewed blueprint evidence, persisted snapshots, session binding, server timer,
 // deduplicated integrity events and owner-locked finalization before release.
+import {eligibleQuality,displayExplanation} from './provisional-bank.mjs';
 export const NSCT_QUOTAS=Object.freeze({"NETWORKS_CLOUD":10,"PROGRAMMING":10,"DSA":10,"OS":5,"SE":10,"WEB":10,"AI_DATA":10,"CYBER":5,"DATABASES":10,"PROBLEM_SOLVING":20});
 export const NSCT_DURATION_SECONDS=7200;
 function fail(code,message){throw Object.assign(new Error(message),{code});}
@@ -11,11 +12,11 @@ export function assembleMock(candidates,scope,randomIndex){
   const seen=new Set();
   for(const c of candidates){
     if(!c||!groups.has(c.subjectCode)||c.variantId!==scope.variantId||c.syllabusVersionId!==scope.syllabusVersionId||
-       c.scope!=='platform'||c.format!=='single_select'||c.status!=='approved'||c.isCurrent!==true||
-       c.rightsStatus!=='authorized'||c.rightsReviewed!==true||c.contentReviewed!==true||
+       c.scope!=='platform'||c.format!=='single_select'||!eligibleQuality(c,scope)||
+       (c.contentReviewed!==true&&!(scope.allowProvisional===true&&c.provisional===true))||
        !['easy','medium','hard'].includes(c.difficulty)||typeof c.questionId!=='string'||!c.questionId||
        typeof c.id!=='string'||!c.id||typeof c.topicId!=='string'||!c.topicId||seen.has(c.questionId)||
-       typeof c.prompt!=='string'||!c.prompt.trim()||typeof c.explanation!=='string'||!c.explanation.trim()||
+       typeof c.prompt!=='string'||!c.prompt.trim()||typeof c.explanation!=='string'||(!c.explanation.trim()&&c.provisional!==true)||
        Number(c.marks)!==1||!Array.isArray(c.optionsJson)||c.optionsJson.length!==4||
        c.optionsJson.some(o=>typeof o?.id!=='string'||!o.id.trim()||typeof o.label!=='string'||!o.label.trim())||
        new Set(c.optionsJson.map(o=>o.id)).size!==4||
@@ -39,7 +40,7 @@ export function assembleMock(candidates,scope,randomIndex){
     const options=c.optionsJson.map(o=>({id:o.id,label:o.label}));
     return {questionId:c.questionId,questionVersionId:c.id,topicId:c.topicId,subjectCode:c.subjectCode,
       prompt:c.prompt,format:'single_select',options:c.shuffleOptions===true?shuffled(options):options,
-      marks:1,correctOptionId:c.answerKeyJson.optionId,explanation:c.explanation};
+      marks:1,correctOptionId:c.answerKeyJson.optionId,explanation:displayExplanation(c),...(c.provisional?{contentQuality:'provisional'}:{})};
   });
 }
 export function subjectResults(items,answers){

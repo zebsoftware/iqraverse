@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { validateBuildQuiz, selectPractice, publicItem, gradePractice } from './practice-core.mjs';
+import {provisionalEnabled,provisionalWhere,provisionalTrail,provisionalEligible} from './provisional-bank.mjs';
 const policy={required:false,version:'practice-v1',violationLimit:3,graceSeconds:0};
 const include={items:{orderBy:{position:'asc'},include:{answer:true}}};
 import {fail,uuid,withStudyAccess as withOwner} from '../security/study-access.mjs';
@@ -30,10 +31,11 @@ export function createPractice(prisma,auth,body,key){
   const scopeFilter={chapter:{subject:{syllabusVersionId:syllabus.id}}};
   const topics=await tx.topic.findMany({where:{id:{in:req.topicIds},...scopeFilter},select:{id:true}});
   if(topics.length!==req.topicIds.length)fail('VALIDATION_ERROR','Topic outside published syllabus');
-  const rows=await tx.questionVersion.findMany({where:{status:'approved',isCurrent:true,format:'single_select',source:{rightsStatus:'authorized',reviewedAt:{not:null},reviewedById:{not:null},rightsEvidence:{not:null}},question:{scope:'platform',topicId:{in:req.topicIds},topic:scopeFilter},...(req.difficulty==='mixed'?{}:{difficulty:req.difficulty})},include:{question:true,source:{select:{rightsStatus:true,reviewedAt:true,reviewedById:true,rightsEvidence:true}}}});
+  const rows=await tx.questionVersion.findMany({where:{OR:[{status:'approved',isCurrent:true,source:{rightsStatus:'authorized',reviewedAt:{not:null},reviewedById:{not:null},rightsEvidence:{not:null}}},...(provisionalEnabled()?[provisionalWhere]:[])],format:'single_select',question:{scope:'platform',topicId:{in:req.topicIds},topic:scopeFilter},...(req.difficulty==='mixed'?{}:{difficulty:req.difficulty})},include:{question:true,source:true,stagingRecords:provisionalTrail}});
   // Public development fixtures may be used locally only; production requires the private release trail.
   const eligible=[];
   for(const r of rows){
+    if(r.status==='draft'){if(provisionalEligible(r))eligible.push({...r,provisional:true});continue;}
     if(process.env.NODE_ENV==='production'){
       const trail=await tx.importStagingRecord.findFirst({where:{questionVersionId:r.id,topicId:r.question.topicId,fingerprint:r.fingerprint,reviewStatus:'approved',parserOutcome:'valid',batch:{sourceId:r.sourceId,status:'completed',parserVersion:'private-reviewed-v1',source:{code:{not:{startsWith:'NSCT_ORIGINAL_FIXTURE'}}}}},include:{batch:{include:{source:true}}}});
       const review=await tx.moderationReview.findFirst({where:{questionVersionId:r.id},orderBy:[{createdAt:'desc'},{id:'desc'}]});
@@ -42,7 +44,7 @@ export function createPractice(prisma,auth,body,key){
     eligible.push(r);
   }
   const candidates=eligible.map(r=>({...r,topicId:r.question.topicId,scope:r.question.scope,variantId:req.variantId,syllabusVersionId:syllabus.id,rightsStatus:r.source.rightsStatus,rightsReviewed:Boolean(r.source.reviewedAt&&r.source.reviewedById&&r.source.rightsEvidence?.trim())}));
-  const items=selectPractice(req,candidates,{variantId:req.variantId,syllabusVersionId:syllabus.id,published:true,topicIds:topics.map(t=>t.id)});
+  const items=selectPractice(req,candidates,{variantId:req.variantId,syllabusVersionId:syllabus.id,published:true,allowProvisional:provisionalEnabled(),topicIds:topics.map(t=>t.id)});
   const assessment=await tx.assessment.create({data:{variantId:req.variantId,syllabusVersionId:syllabus.id,mode:'practice',items:{create:items.map((i,index)=>({questionId:i.questionId,questionVersionId:i.questionVersionId,position:index+1}))}}});
   const a=await tx.attempt.create({data:{userId,sessionFamilyId:familyId,assessmentId:assessment.id,variantId:req.variantId,syllabusVersionId:syllabus.id,mode:'practice',availableMarks:items.length,integrityPolicy:policy,items:{create:items.map((i,index)=>({id:i.id,questionId:i.questionId,questionVersionId:i.questionVersionId,topicId:i.topicId,position:index+1,presentation:publicItem(i),marks:i.marks,correctOptionId:i.correctOptionId,explanation:i.explanation}))}},include});
   await tx.idempotencyRecord.create({data:{userId,operation:'custom',key,requestHash,attemptId:a.id}});
