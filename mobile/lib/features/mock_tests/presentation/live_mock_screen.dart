@@ -227,8 +227,6 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     super.dispose();
   }
 
-  final Set<String> _marked = {};
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -236,44 +234,14 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     final time = '${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}';
     final item = _items.isEmpty ? null : _items[_index] as Map;
     return PopScope(canPop: !_active && !_busy, child: Scaffold(
-      appBar: AppBar(
-        title: _active ? Text('NSCT Mock · Q${_index + 1} of ${_items.length}', style: theme.textTheme.titleMedium) : Text(_result != null ? 'Results' : 'NSCT Test'),
-        automaticallyImplyLeading: !_active,
-        actions: [if (_active) Padding(padding: const EdgeInsets.only(right: 12), child: Chip(avatar: const Icon(Icons.timer_outlined, size: 18), label: Text(time)))],
-      ),
+      appBar: AppBar(title: Text(_active ? time : 'NSCT Test'), automaticallyImplyLeading: !_active),
       body: SafeArea(child: ListView(key: ValueKey(_active ? _index : -1), padding: const EdgeInsets.all(20), children: [
-        if (_busy) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))),
+        if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text(_error!),
         if (_result != null) ...[
-          Text('Server-graded result', style: theme.textTheme.titleMedium),
+          Text('Server-graded result', style: theme.textTheme.headlineSmall),
           if (_result!['contentQuality'] == 'provisional') const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Provisional score'), subtitle: Text('Some source answers have not been independently verified.'))),
-          Builder(builder: (context) {
-            final earned = (_result!['earnedMarks'] as num?) ?? 0;
-            final available = (_result!['availableMarks'] as num?) ?? 0;
-            final fraction = available > 0 ? (earned / available).clamp(0.0, 1.0).toDouble() : 0.0;
-            final review = (_result!['review'] as List? ?? []).whereType<Map>();
-            return Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
-              Row(children: [
-                SizedBox(width: 92, height: 92, child: Stack(alignment: Alignment.center, children: [
-                  SizedBox.expand(child: CircularProgressIndicator(value: fraction, strokeWidth: 9)),
-                  Text('${(fraction * 100).round()}%', style: theme.textTheme.titleLarge),
-                ])),
-                const SizedBox(width: 20),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('$earned / $available', style: theme.textTheme.headlineMedium),
-                  const Text('Marks earned'),
-                ])),
-              ]),
-              const Divider(height: 32),
-              Row(children: [
-                for (final entry in [('Correct', 'correct'), ('Incorrect', 'incorrect'), ('Skipped', 'unanswered')])
-                  Expanded(child: Column(children: [
-                    Text('${review.where((r) => r['gradingStatus'] == entry.$2).length}', style: theme.textTheme.titleLarge),
-                    Text(entry.$1),
-                  ])),
-              ]),
-            ])));
-          }),
+          Text('${_result!['earnedMarks']} / ${_result!['availableMarks']}', style: theme.textTheme.displayMedium),
           Text('Completion: ${_result!['completionReason'] ?? 'submitted'}'),
           Text('Subject-wise performance', style: theme.textTheme.titleLarge),
           for (final subject in _result!['subjectBreakdown'] as List? ?? [])
@@ -299,62 +267,22 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           const Text('Attempt finalized. Retrieve your server result.'),
           FilledButton(onPressed: _busy ? null : () => _run(_fetchResult), child: const Text('Retry result')),
         ] else if (_active && item != null) ...[
-          LinearProgressIndicator(value: (_index + 1) / _items.length, borderRadius: BorderRadius.circular(8)),
-          const SizedBox(height: 16),
-          Card(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: theme.colorScheme.secondary)), child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text('Screen-away count: $_violations of 3. Stay in the app during the exam. A third counted exit submits your saved answers.'),
-          )),
+          Text('Question ${_index + 1} / ${_items.length}', style: theme.textTheme.headlineSmall),
+          Text('${_answers.length} answers saved'),
+          Text('Counted screen-away events: $_violations / 3'),
           if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
-          const SizedBox(height: 14),
-          Text('${item['prompt']}', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 18),
-          for (final (index, option) in (item['options'] as List).indexed)
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(
-                color: _answers[item['id']] == option['id'] ? theme.colorScheme.primary : theme.colorScheme.outline,
-                width: _answers[item['id']] == option['id'] ? 2 : 1,
-              )),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                leading: CircleAvatar(
-                  backgroundColor: _answers[item['id']] == option['id'] ? theme.colorScheme.primary : theme.colorScheme.surface,
-                  foregroundColor: _answers[item['id']] == option['id'] ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
-                  child: Text(String.fromCharCode(65 + index)),
-                ),
-                title: Text('${option['label']}'),
-                onTap: _busy || seconds == 0 || _pending.isNotEmpty ? null : () => _run(() => _save(item['id'] as String, option['id'] as String)),
-              ),
-            ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: Text(_busy ? 'Synchronizing…' : _answers.containsKey(item['id']) ? '✓ Answer saved' : 'Not answered')),
-            Text('${_answers.length} answered · ${_items.length - _answers.length} left'),
-          ]),
-          const SizedBox(height: 12),
-          SizedBox(height: 48, child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (context, index) {
-              final id = (_items[index] as Map)['id'] as String;
-              return ChoiceChip(
-                label: Text('${index + 1}${_marked.contains(id) ? ' ★' : ''}'),
-                selected: index == _index,
-                avatar: _answers.containsKey(id) ? const Icon(Icons.check, size: 14) : null,
-                onSelected: _busy ? null : (_) => setState(() => _index = index),
-              );
-            },
-          )),
+          LinearProgressIndicator(value: (_answers.length / _items.length).clamp(0.0,1.0).toDouble()),
+          const SizedBox(height: 22),
+          Text('${item['prompt']}', style: theme.textTheme.titleLarge),
+          for (final option in item['options'] as List)
+            Card(child: ListTile(title: Text('${option['label']}'), selected: _answers[item['id']] == option['id'],
+              leading: Icon(_answers[item['id']] == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+              onTap: _busy || seconds == 0 || _pending.isNotEmpty ? null : () => _run(() => _save(item['id'] as String, option['id'] as String)))),
           const SizedBox(height: 20),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
-            OutlinedButton(onPressed: _busy ? null : () => setState(() {
-              final id = item['id'] as String;
-              if (!_marked.add(id)) _marked.remove(id);
-            }), child: Text(_marked.contains(item['id']) ? 'Unmark' : 'Mark')),
-            FilledButton(onPressed: _busy || _index >= _items.length - 1 ? null : () => setState(() => _index++), child: const Text('Next')),
-          ]),
+          OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
+          const SizedBox(height: 10),
+          if (_index < _items.length - 1) FilledButton(onPressed: _busy ? null : () => setState(() => _index++), child: const Text('Next question')),
+          const SizedBox(height: 10),
           if (_error != null || _pending.isNotEmpty) OutlinedButton(onPressed: _busy ? null : () => _run(_sync), child: const Text('Retry synchronization')),
           FilledButton(onPressed: _busy ? null : () async {
             final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
