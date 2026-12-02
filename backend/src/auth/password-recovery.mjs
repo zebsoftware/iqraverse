@@ -2,7 +2,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import * as argon2 from 'argon2';
 import {sendAccountMail} from './account-mail.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
-const eligible={status:'active',emailVerifiedAt:{not:null},roles:{some:{revokedAt:null,role:{name:'student'}},none:{revokedAt:null,role:{name:{not:'student'}}}}};
+const eligible={passwordEnabled:true,status:'active',emailVerifiedAt:{not:null},roles:{some:{revokedAt:null,role:{name:'student'}},none:{revokedAt:null,role:{name:{not:'student'}}}}};
 export async function requestReset(db,email,cfg,send=sendAccountMail){
  const issued=await db.$transaction(async tx=>{
   const candidate=await tx.user.findUnique({where:{email},select:{id:true}});

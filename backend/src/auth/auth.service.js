@@ -11,7 +11,8 @@ import * as argon2 from 'argon2';
 import { randomBytes, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {studentEmailAllowed} from './student-release-policy.mjs';
+import {consumeGoogleToken} from './google-identity.mjs';
+import {studentEmailAllowed,passwordEmailAllowed} from './student-release-policy.mjs';
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -100,7 +101,7 @@ export class AuthService {
     }
 
     const { email, password, displayName } = validation.data;
-    if(process.env.NODE_ENV==='production'&&!studentEmailAllowed(email))throw this.invalidSession();
+    if(process.env.NODE_ENV==='production'&&!passwordEmailAllowed(email))throw this.invalidSession();
 
     const passwordHash = await argon2.hash(password, {
       type: argon2.argon2id,
@@ -166,8 +167,9 @@ export class AuthService {
     if (
       !user ||
       !validPassword ||
+      user.passwordEnabled === false ||
       user.status !== 'active' ||
-      (process.env.NODE_ENV==='production'&&!studentEmailAllowed(user.email)) ||
+      (process.env.NODE_ENV==='production'&&!passwordEmailAllowed(user.email)) ||
       !user.profile ||
       !user.roles.length
     ) {
@@ -226,6 +228,11 @@ export class AuthService {
     const user = await this.validateCredentials(passwordInput,tx);
     if (process.env.NODE_ENV === 'production' && (!['web','native'].includes(transport) || user.roles.length !== 1 || user.roles[0] !== 'student')) throw this.invalidSession();
 
+    return this.issueSession(tx,user,transport);
+    },{timeout:15000});
+  }
+
+  async issueSession(tx,user,transport){
     const refreshToken = randomBytes(32).toString('hex');
 
     const expiresAt = new Date(
@@ -258,7 +265,33 @@ export class AuthService {
       expiresIn: ACCESS_TTL,
       user,
     };
-    },{timeout:15000});
+  }
+
+  async googleLogin(identity,password,transport){
+    this.assertTransport(transport);
+    if(process.env.NODE_ENV!=='production'||!studentEmailAllowed(identity.email))throw this.invalidSession();
+    const unusedHash=await argon2.hash(randomBytes(32),{type:argon2.argon2id});
+    try{return await this.prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1::int FROM pg_advisory_xact_lock(37123003)`;
+      const linked=await tx.user.findUnique({where:{googleSubject:identity.sub},select:{id:true}});
+      const existing=linked??await tx.user.findUnique({where:{email:identity.email},select:{id:true}});
+      let user;
+      if(existing){
+        await tx.$queryRaw`SELECT id FROM users WHERE id=${existing.id}::uuid FOR UPDATE`;
+        user=await tx.user.findUnique({where:{id:existing.id},include:userRelations});
+        if(!this.isActiveUser(user)||user.email!==identity.email||user.roles.length!==1||user.roles[0].role.name!=='student'||(user.googleSubject&&user.googleSubject!==identity.sub))throw this.invalidSession();
+        if(!user.googleSubject){
+          if(!user.passwordEnabled||typeof password!=='string'||!await argon2.verify(user.passwordHash,password))throw new ConflictException({code:'ACCOUNT_CONFLICT',message:'Sign in with existing password to link Google'});
+          user=await tx.user.update({where:{id:user.id},data:{googleSubject:identity.sub},include:userRelations});
+          await tx.auditEvent.create({data:{actorId:user.id,action:'auth.google.link',targetType:'user',targetId:user.id,evidenceReference:'password-confirmed-google-link'}});
+        }
+      }else{
+        user=await tx.user.create({data:{email:identity.email,passwordHash:unusedHash,passwordEnabled:false,googleSubject:identity.sub,emailVerifiedAt:new Date(),profile:{create:{displayName:identity.name}},roles:{create:{role:{connect:{name:'student'}}}}},include:userRelations});
+        await tx.auditEvent.create({data:{actorId:user.id,action:'auth.google.register',targetType:'user',targetId:user.id,evidenceReference:'google-verified-identity'}});
+      }
+      if(!await consumeGoogleToken(tx,identity))throw this.invalidSession();
+      return this.issueSession(tx,this.safeUser(user),transport);
+    },{timeout:15000});}catch(e){if(e.code==='P2002')throw this.invalidSession();throw e;}
   }
 
   // ROTATE REFRESH TOKEN

@@ -76,6 +76,7 @@ async function bootstrap() {
       await prisma.$queryRaw`SELECT transport FROM auth_session_families LIMIT 0`;
       await prisma.$queryRaw`SELECT attempts FROM auth_rate_windows LIMIT 0`;
       await prisma.$queryRaw`SELECT otp_version,failed_attempts FROM verification_tokens LIMIT 0`;
+      if(config.googleEnabled){await prisma.$queryRaw`SELECT google_subject,password_enabled FROM users LIMIT 0`;await prisma.$queryRaw`SELECT token_hash FROM google_token_uses LIMIT 0`;}
       if (!(await prisma.role.findUnique({where:{name:'student'}}))) throw Error('Student role missing');
       if(config.catalog&&!await prisma.syllabusVersion.findFirst({where:{status:'published',variant:{isActive:true,exam:{isActive:true,code:'NSCT'}}},select:{id:true}}))throw Error('Published syllabus required');
       if(config.learning)await prisma.$queryRaw`SELECT id FROM curriculum_lessons LIMIT 0`;

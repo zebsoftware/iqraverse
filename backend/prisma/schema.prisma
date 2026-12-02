@@ -32,6 +32,8 @@ model User {
   id                        String              @id @default(uuid()) @db.Uuid
   email                     String              @unique
   passwordHash              String              @map("password_hash")
+  googleSubject             String?             @unique @map("google_subject")
+  passwordEnabled           Boolean             @default(true) @map("password_enabled")
   status                    UserStatus          @default(active)
   emailVerifiedAt           DateTime?           @map("email_verified_at") @db.Timestamptz(3)
   createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -755,4 +757,11 @@ model AuthRateWindow {
   @@id([operation,identityKey,windowStart])
   @@index([windowStart])
   @@map("auth_rate_windows")
+}
+
+model GoogleTokenUse {
+  tokenHash String @id @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  @@index([expiresAt],map:"google_token_uses_expiry_idx")
+  @@map("google_token_uses")
 }
