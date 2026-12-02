@@ -119,9 +119,11 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     super.initState();
     if (LocalBackendSession.production) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _run(() async {
-          if (await session.restore()) await _load();
-        });
+        if (mounted) {
+          _run(() async {
+            if (await session.restore()) await _load();
+          });
+        }
       });
     }
   }
