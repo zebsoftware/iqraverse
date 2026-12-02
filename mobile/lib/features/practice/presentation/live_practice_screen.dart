@@ -5,9 +5,10 @@ import '../../curriculum/data/catalog_repository.dart';
 import '../data/live_practice_repository.dart';
 
 class LivePracticeScreen extends StatefulWidget {
-  const LivePracticeScreen({super.key, required this.session, required this.variant});
+  const LivePracticeScreen({super.key, required this.session, required this.variant, this.embedded = false});
   final LocalBackendSession session;
   final Map<String, dynamic> variant;
+  final bool embedded;
 
   @override
   State<LivePracticeScreen> createState() => _LivePracticeScreenState();
@@ -22,8 +23,6 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
   List<Map<String, dynamic>> _subjects = [];
   Map<String, dynamic>? _attempt;
   Map<String, dynamic>? _result;
-  Map<String, dynamic>? _progress;
-  Map<String, dynamic>? _history;
   final _answers = <String, String>{};
   String _difficulty = 'mixed';
   int _count = 5;
@@ -85,9 +84,9 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
     final result = _result;
     final items = attempt?['items'] as List? ?? [];
     final item = items.isEmpty ? null : items[_index] as Map;
-    return Scaffold(
-      appBar: AppBar(title: Text('${widget.variant['name']}')),
-      body: SafeArea(child: ListView(
+    final theme = Theme.of(context);
+    final active = attempt != null && result == null && item != null;
+    final body = SafeArea(child: ListView(key: ValueKey(active ? _index : -1),
         padding: const EdgeInsets.all(20),
         children: [
           if (!LocalBackendSession.production) const Text('Development connection'),
@@ -105,13 +104,15 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               _attempt = null; _result = null; _key = null;
             }), child: const Text('New practice')),
           ] else if (attempt != null && item != null) ...[
-            Text('Question ${_index + 1} of ${items.length} · ${_answers.length} saved'),
+            Text('Question ${_index + 1} / ${items.length}', style: theme.textTheme.titleLarge),
+            Text('${_answers.length} answers saved'),
             LinearProgressIndicator(value: _answers.length / items.length),
             if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
             const SizedBox(height: 16),
             Text('${item['prompt']}', style: Theme.of(context).textTheme.titleLarge),
             for (final option in (item['options'] as List))
               Card(child: ListTile(
+                leading: Icon(_answers[item['id']] == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
                 title: Text('${option['label']}'),
                 selected: _answers[item['id']] == option['id'],
                 onTap: _busy ? null : () => _run(() async {
@@ -119,11 +120,11 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                   _answers[item['id'] as String] = option['id'] as String;
                 }),
               )),
-            Row(children: [
-              Expanded(child: OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous'))),
-              const SizedBox(width: 8),
-              Expanded(child: FilledButton(onPressed: _busy || _index + 1 == items.length ? null : () => setState(() => _index++), child: const Text('Next'))),
-            ]),
+            const SizedBox(height: 20),
+            OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
+            const SizedBox(height: 10),
+            if (_index + 1 < items.length) FilledButton(onPressed: _busy ? null : () => setState(() => _index++), child: const Text('Next question')),
+            const SizedBox(height: 10),
             FilledButton(onPressed: _busy ? null : () async {
               final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
                 title: const Text('Submit practice?'),
@@ -140,7 +141,12 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               }
             }, child: const Text('Submit for grading')),
           ] else ...[
-            Text('Published curriculum', style: Theme.of(context).textTheme.headlineSmall),
+            Text('Build your quiz', style: theme.textTheme.headlineMedium),
+            const SizedBox(height: 6),
+            const Text('Choose what you want to practice.'),
+            const SizedBox(height: 24),
+            Text('01 · Select subject and topic', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 12),
             if (_subjects.isEmpty && !_busy) const Text('No published subjects loaded.'),
             DropdownButtonFormField<String>(
               initialValue: _subjectId,
@@ -173,33 +179,28 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               }),
             ),
             if (_nsct) ...[
-              const Text('Difficulty'),
+              const SizedBox(height: 24),
+              Text('02 · Difficulty', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 for (final level in ['mixed', 'easy', 'medium', 'hard'])
-                  ChoiceChip(label: Text(level), selected: _difficulty == level,
+                  ChoiceChip(label: Text(level[0].toUpperCase() + level.substring(1)), selected: _difficulty == level,
                     onSelected: _busy ? null : (_) => setState(() { _difficulty = level; _key = null; })),
               ]),
-              Text('Questions: $_count'),
+              const SizedBox(height: 24),
+              Text('03 · Number of questions', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final n in [5, 10, 20, 30, 50, 100]) ChoiceChip(label: Text('$n'), selected: _count == n, onSelected: _busy ? null : (_) => setState(() { _count = n; _key = null; }))]),
+              Text('$_count questions selected'),
               Slider(value: _count.toDouble(), min: 1, max: 100, divisions: 99,
                 onChanged: _busy ? null : (value) => setState(() { _count = value.round(); _key = null; })),
+              const SizedBox(height: 16),
               FilledButton(onPressed: _busy || _topics.isEmpty ? null : () => _run(_start), child: const Text('Start practice')),
             ] else const Text('Server practice is currently available for NSCT only.'),
           ],
-          if (attempt == null || result != null) ...[
-            OutlinedButton(onPressed: _busy ? null : () => _run(() async {
-              _progress = await _repository.progress(_variant, _syllabus);
-              _history = await _repository.history(_variant, _syllabus);
-            }), child: const Text('Load server performance')),
-            for (final topic in (_progress?['topics'] as List? ?? []))
-              ListTile(title: Text('${topic['topicName']}'),
-                subtitle: Text('${topic['status']} · ${topic['distinctAnswered']} answered'),
-                trailing: Text(topic['accuracy'] == null ? '—' : '${topic['accuracy']}%')),
-            for (final record in (_history?['items'] as List? ?? []))
-              ListTile(title: Text('${record['earnedMarks']} / ${record['availableMarks']}'),
-                subtitle: Text('${record['submittedAt']}')),
-          ],
         ],
-      )),
-    );
+      ));
+    if (widget.embedded && !active) return body;
+    return Scaffold(appBar: widget.embedded ? null : AppBar(title: const Text('Practice')), body: body);
   }
 }

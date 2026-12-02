@@ -1,4 +1,10 @@
 import 'package:flutter/services.dart';
+import 'package:dio/dio.dart';
+import '../../exams/domain/exam.dart';
+import '../../practice/presentation/practice_screen.dart';
+import '../../mock_tests/presentation/mock_preview_screen.dart';
+import '../../courses/presentation/study_screen.dart';
+import '../../analytics/presentation/analytics_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/local_backend_session.dart';
@@ -32,6 +38,8 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   bool _available(String key) => !LocalBackendSession.production || _capabilities[key] == true;
   late bool _register = widget.register;
   int _tab = 0;
+  Exam _activeExam = Exam.nsct;
+  bool get _preview => _activeExam != Exam.nsct;
   DateTime? _lastBack;
   void _openTab(int index) {
     if (index == _tab) return;
@@ -58,6 +66,10 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   }
 
   void _study() {
+    if (_preview) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text('${_activeExam.label} · Preview')), body: StudyScreen(exam: _activeExam))));
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
       appBar: AppBar(title: const Text('Study syllabus')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -102,26 +114,13 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   }
 
   Future<void> _progress() async {
+    if (_preview) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnalyticsScreen(exam: _activeExam)));
+      return;
+    }
     final v = _selected;
     if (v == null) return;
-    await _run(() async {
-      final repo = LivePracticeRepository(session);
-      final data = await repo.progress(v['id'] as String, v['activeSyllabusId'] as String);
-      final history = await repo.history(v['id'] as String, v['activeSyllabusId'] as String);
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
-        appBar: AppBar(title: const Text('My progress')),
-        body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-          Text('Topic performance', style: Theme.of(context).textTheme.headlineSmall),
-          for (final t in data['topics'] as List? ?? [])
-            Card(child: ListTile(title: Text('${t['topicName']}'), subtitle: Text('${t['distinctAnswered']} answered · ${t['status']}'), trailing: Text(t['accuracy'] == null ? '—' : "${t['accuracy']}%"))),
-          Text('Recent practice', style: Theme.of(context).textTheme.titleLarge),
-          if ((history['items'] as List? ?? []).isEmpty) const Text('Complete a practice session to see your results.'),
-          for (final r in history['items'] as List? ?? [])
-            Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: Text("${r['earnedMarks']} / ${r['availableMarks']}"), subtitle: Text('${r['submittedAt']}'))),
-        ])),
-      )));
-    });
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CourseProgressScreen(session: session, variant: v, subjects: _subjects)));
   }
 
   Future<void> _health() async {
@@ -160,25 +159,19 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     });
   }
 
-  void _practice() {
-    final variant = _selected;
-    if (variant == null || _busy || !_available('practice')) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-      LivePracticeScreen(session: session, variant: variant)));
-  }
-
   Widget _dashboard(BuildContext context) {
     final theme = Theme.of(context);
     final variant = _selected!;
-    final name = '${variant['name']}';
+    final name = _activeExam.label;
     final children = <Widget>[];
     if (_tab == 0) {
       children.addAll([
+        Align(alignment: Alignment.centerLeft, child: Chip(avatar: Icon(Icons.check_circle_outline, color: theme.colorScheme.primary, size: 18), label: Text('$name active'))),
+        const SizedBox(height: 12),
         Text('Your study space', style: theme.textTheme.headlineMedium),
         Text('Welcome, ${session.user?['displayName'] ?? 'Student'}'),
         const SizedBox(height: 16),
-        Card(child: ListTile(leading: Icon(Icons.school_outlined, color: theme.colorScheme.primary),
-          title: const Text('Active examination'), subtitle: Text("$name · ${variant['syllabusEdition']}"))),
+        if (_preview) const Text('Preview exam · sample content only'),
         Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
@@ -197,7 +190,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
           ]),
         ),
         const SizedBox(height: 16),
-        Row(children: [
+        if (!_preview) Row(children: [
           Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${_subjects.length}', style: theme.textTheme.headlineMedium),
             const Text('Subjects'),
@@ -210,12 +203,14 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         ]),
         Text('Quick actions', style: theme.textTheme.titleLarge),
         Card(child: ListTile(leading: const Icon(Icons.quiz_outlined), title: const Text('Build my quiz'),
-          subtitle: const Text('Practice questions and review your results'), onTap: _available('practice') ? _practice : null)),
+          subtitle: const Text('Practice questions and review your results'), onTap: _preview || _available('practice') ? () => _openTab(2) : null)),
         Card(child: ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Mock examination'),
           subtitle: const Text('Fixed pattern · Secure mode'), onTap: () => _openTab(1))),
         Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: const Text('My progress'),
-          subtitle: const Text('Review your learning progress'), onTap: _available('practice') ? _progress : null)),
+          subtitle: const Text('Review your learning progress'), onTap: _preview || _available('practice') ? _progress : null)),
       ]);
+    } else if (_tab == 1 && _preview) {
+      children.addAll([Text('$name mock preview', style: theme.textTheme.headlineMedium), const Text('Timed sample only. Not a server-graded full examination.'), const SizedBox(height: 20), FilledButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MockPreviewScreen(exam: _activeExam))), child: const Text('Start sample test'))]);
     } else if (_tab == 1) {
       children.addAll([
         Text('Full mock examination', style: theme.textTheme.headlineMedium),
@@ -231,9 +226,9 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         if (!_available('mock')) const Text('Mock examinations are temporarily unavailable.'),
       ]);
     } else if (_tab == 2) {
-      children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium),
-        const Text('Select topics, difficulty and question count.'),
-        FilledButton(onPressed: _available('practice') ? _practice : null, child: const Text('Build my quiz'))]);
+      children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium), const Text('Practice is temporarily unavailable.')]);
+    } else if (_tab == 3 && _preview) {
+      children.addAll([Text('$name study preview', style: theme.textTheme.headlineMedium), const Text('Sample study material, not the live NSCT syllabus.'), FilledButton(onPressed: _study, child: const Text('Explore sample subjects'))]);
     } else if (_tab == 3) {
       children.addAll([Text('Courses', style: theme.textTheme.headlineMedium),
         const Text('Study published lessons by subject and topic.'),
@@ -245,10 +240,11 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         const SizedBox(height: 16),
         if (LocalBackendSession.production) FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
         Text('Examination preferences', style: theme.textTheme.titleLarge),
-        for (final candidate in _variants) Card(child: ListTile(
-          title: Text('${candidate['name']}'), subtitle: Text('${candidate['syllabusEdition']}'),
-          trailing: candidate['id'] == variant['id'] ? const Icon(Icons.check) : const Icon(Icons.chevron_right),
-          onTap: _busy ? null : () => _run(() => _choose(candidate)))),
+        for (final exam in Exam.values) Card(child: ListTile(
+          leading: const Icon(Icons.school_outlined),
+          title: Text(exam.label), subtitle: Text(exam == Exam.nsct ? 'Live examination' : 'Sample preview'),
+          trailing: exam == _activeExam ? const Icon(Icons.check_circle) : const Icon(Icons.chevron_right),
+          onTap: _busy ? null : () => setState(() { _activeExam = exam; _tab = 0; }))),
         OutlinedButton(onPressed: _busy ? null : () => _run(() async {
           try { await session.logout(); } finally {
             _variants = []; _selected = null; _subjects = []; _catalogLoaded = false;
@@ -260,7 +256,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
       appBar: AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
         TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
       ]))),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+      body: SafeArea(child: _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(session: session, variant: variant, embedded: true) : ListView(padding: const EdgeInsets.all(20), children: [
         if (!LocalBackendSession.production) const Text('Local development · server data'),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
@@ -397,7 +393,17 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
           _resendAt = DateTime.now().add(const Duration(seconds: 60));
           setState(() => _message = 'Check your inbox for your verification code.');
         } else {
-          await session.login(_email.text, _password.text);
+          try {
+            await session.login(_email.text, _password.text);
+          } on DioException catch (error) {
+            final data = error.response?.data;
+            if (data is Map && data['code'] == 'EMAIL_NOT_VERIFIED' && mounted) {
+              changeMode(false, verify: true);
+              setState(() => _message = 'Enter your email code or request a new one.');
+              return;
+            }
+            rethrow;
+          }
           _password.clear();
           if (mounted) setState(() {});
           await _load();
@@ -418,7 +424,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.center,
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -429,7 +435,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Text('IqraVerse', style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
+                    Text('IqraVerse', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
                     Text(heading, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
@@ -489,9 +495,6 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                       }), child: const Text('Resend code')),
                     if (!_register && !_verifying && !_recovering)
                       TextButton(onPressed: _busy ? null : () => setState(() { _recovering = true; _message = null; _password.clear(); }), child: const Text('Forgot password?')),
-                    if (!_register && !_verifying && !_recovering)
-                      TextButton(onPressed: _busy ? null : () => changeMode(false, verify: true),
-                        child: const Text('Need to verify your email?')),
                     const SizedBox(height: 8),
                     TextButton(onPressed: _busy ? null : () => changeMode(!_register && !_verifying && !_recovering),
                       child: Text(_register || _verifying || _recovering ? 'Back to sign in' : 'New here? Create an account')),
@@ -614,4 +617,60 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
       )),
     );
   }
+}
+
+class _CourseProgressScreen extends StatefulWidget {
+  const _CourseProgressScreen({required this.session, required this.variant, required this.subjects});
+  final LocalBackendSession session;
+  final Map<String, dynamic> variant;
+  final List<Map<String, dynamic>> subjects;
+  @override
+  State<_CourseProgressScreen> createState() => _CourseProgressScreenState();
+}
+
+class _CourseProgressScreenState extends State<_CourseProgressScreen> {
+  Future<Map<String, dynamic>>? _data;
+  Future<Map<String, dynamic>> _load() => LivePracticeRepository(widget.session).progress(widget.variant['id'] as String, widget.variant['activeSyllabusId'] as String);
+  @override
+  void initState() { super.initState(); _data = _load(); }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My progress')),
+    body: SafeArea(child: FutureBuilder<Map<String, dynamic>>(
+      future: _data,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Unable to load progress.'),
+          TextButton(onPressed: () => setState(() => _data = _load()), child: const Text('Retry')),
+        ]));
+        final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>().toList();
+        return ListView(padding: const EdgeInsets.all(20), children: [
+          Text('Your courses', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          for (final subject in widget.subjects) Builder(builder: (context) {
+            final topics = (subject['topics'] as List? ?? []).whereType<Map>().toList();
+            final ids = topics.map((t) => t['id']).toSet();
+            final stats = rows.where((r) => ids.contains(r['topicId'])).toList();
+            final practiced = stats.where((r) => (r['distinctAnswered'] as num? ?? 0) > 0).length;
+            return Card(child: ListTile(
+              leading: const Icon(Icons.insights_outlined), title: Text('${subject['name']}'),
+              subtitle: Text('$practiced of ${topics.length} topics practiced'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+                appBar: AppBar(title: Text('${subject['name']}')),
+                body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+                  for (final topic in topics) Builder(builder: (context) {
+                    final matches = stats.where((r) => r['topicId'] == topic['id']);
+                    final row = matches.isEmpty ? <dynamic,dynamic>{} : matches.first;
+                    return Card(child: ListTile(title: Text('${topic['name']}'), subtitle: Text('${row['distinctAnswered'] ?? 0} answered · ${row['status'] ?? 'Not practiced'}'), trailing: Text(row['accuracy'] == null ? '—' : "${row['accuracy']}%")));
+                  }),
+                ])),
+              ))),
+            ));
+          }),
+        ]);
+      },
+    )),
+  );
 }

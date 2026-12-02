@@ -235,7 +235,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     final item = _items.isEmpty ? null : _items[_index] as Map;
     return PopScope(canPop: !_active && !_busy, child: Scaffold(
       appBar: AppBar(title: Text(_active ? time : 'NSCT Test'), automaticallyImplyLeading: !_active),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+      body: SafeArea(child: ListView(key: ValueKey(_active ? _index : -1), padding: const EdgeInsets.all(20), children: [
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text(_error!),
         if (_result != null) ...[
@@ -267,24 +267,23 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           const Text('Attempt finalized. Retrieve your server result.'),
           FilledButton(onPressed: _busy ? null : () => _run(_fetchResult), child: const Text('Retry result')),
         ] else if (_active && item != null) ...[
-          Text('Question ${_index + 1} / ${_items.length} · ${_answers.length} saved'),
+          Text('Question ${_index + 1} / ${_items.length}', style: theme.textTheme.headlineSmall),
+          Text('${_answers.length} answers saved'),
           Text('Counted screen-away events: $_violations / 3'),
           if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
           LinearProgressIndicator(value: (_answers.length / _items.length).clamp(0.0,1.0).toDouble()),
-          Wrap(spacing: 5, children: [for (var i = 0; i < _items.length; i++) ChoiceChip(
-            label: Text('${i+1}${_answers.containsKey(_items[i]['id']) ? ' ✓' : ''}'),
-            selected: _index == i, onSelected: _busy ? null : (_) => setState(() => _index = i))]),
+          const SizedBox(height: 22),
           Text('${item['prompt']}', style: theme.textTheme.titleLarge),
           for (final option in item['options'] as List)
             Card(child: ListTile(title: Text('${option['label']}'), selected: _answers[item['id']] == option['id'],
               leading: Icon(_answers[item['id']] == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
               onTap: _busy || seconds == 0 || _pending.isNotEmpty ? null : () => _run(() => _save(item['id'] as String, option['id'] as String)))),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous'))),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton(onPressed: _busy || _index == _items.length-1 ? null : () => setState(() => _index++), child: const Text('Next'))),
-          ]),
-          OutlinedButton(onPressed: _busy ? null : () => _run(_sync), child: const Text('Sync saved answers')),
+          const SizedBox(height: 20),
+          OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
+          const SizedBox(height: 10),
+          if (_index < _items.length - 1) FilledButton(onPressed: _busy ? null : () => setState(() => _index++), child: const Text('Next question')),
+          const SizedBox(height: 10),
+          if (_error != null || _pending.isNotEmpty) OutlinedButton(onPressed: _busy ? null : () => _run(_sync), child: const Text('Retry synchronization')),
           FilledButton(onPressed: _busy ? null : () async {
             final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
               title: const Text('Submit final examination?'), content: Text('${_items.length - _answers.length} unanswered.'),
