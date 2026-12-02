@@ -103,7 +103,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   List<Map<String, dynamic>> _variants = [];
 
   Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
+    if (_busy || !mounted) return;
     setState(() { _busy = true; _message = null; });
     try {
       await action();

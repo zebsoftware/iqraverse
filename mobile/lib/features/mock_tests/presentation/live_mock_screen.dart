@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +37,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   final _answers = <String, String>{};
   late final _away = ScreenAwayTracker(grace: const Duration(seconds: 3), newEventId: _uuid);
   Timer? _timer;
-  Map<String, dynamic>? _blueprint, _attempt, _result;
+  Map<String, dynamic>? _blueprint, _attempt, _result, _recovery;
   DateTime? _serverTime, _deadline;
   int _index = 0, _violations = 0;
   bool _busy = false, _accepted = false, _finalized = false, _protected = false;
@@ -75,6 +76,34 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     await widget.session.writeMockState(jsonEncode({'id': _id, 'key': _key, 'pending': _pending}));
   }
 
+  Future<void> _recover() async {
+    final id = _recovery?['attemptId'];
+    if (id is! String) return;
+    final controller = TextEditingController();
+    String? password;
+    try {
+      password = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Finalize saved answers?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('This permanently ends the previous attempt. Only answers already saved on the server will count. Enter your password to confirm.'),
+          TextField(controller: controller, obscureText: true, enableSuggestions: false, autocorrect: false, decoration: const InputDecoration(labelText: 'Password')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Finalize')),
+        ],
+      ));
+    } finally { controller.dispose(); }
+    if (!mounted || password == null || password.isEmpty) return;
+    await _run(() async {
+      _result = await _repo.recover(id, password!);
+      _finalized = true;
+      _recovery = null;
+      await widget.session.clearMockState();
+      if (_protected) await _setSecure(false);
+    });
+  }
+
   Future<void> _load() async {
     final saved = await widget.session.readMockState();
     if (saved != null) {
@@ -84,8 +113,23 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
       if (id != null) {
         await _setSecure(true);
         _pending..clear()..addAll((state['pending'] as List? ?? []).cast<String>());
-        await _apply(await _repo.resume(id));
-        if (_active) await _sync();
+        try {
+          await _apply(await _repo.resume(id));
+          if (_active) await _sync();
+          return;
+        } on DioException catch (error) {
+          if (!LocalBackendSession.production || ![403, 404].contains(error.response?.statusCode)) rethrow;
+          _recovery = await _repo.recovery();
+          if (_recovery == null) rethrow;
+          if (_protected) await _setSecure(false);
+          return;
+        }
+      }
+    }
+    if (LocalBackendSession.production) {
+      final recovery = await _repo.recovery();
+      if (recovery?['status'] == 'active') {
+        _recovery = recovery;
         return;
       }
     }
@@ -215,6 +259,10 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           for (final row in _result!['review'] as List? ?? [])
             Card(child: ListTile(title: Text('${row['gradingStatus']}'), subtitle: Text('${row['explanation'] ?? ''}'))),
           FilledButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Return to Test')),
+        ] else if (_recovery != null) ...[
+          const Text('Previous secure attempt', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Your previous session is unavailable. You can finalize its saved answers with your password; active sessions cannot be transferred.'),
+          FilledButton(onPressed: _busy ? null : _recover, child: const Text('Recover saved result')),
         ] else if (_finalized) ...[
           const Text('Attempt finalized. Retrieve your server result.'),
           FilledButton(onPressed: _busy ? null : () => _run(_fetchResult), child: const Text('Retry result')),

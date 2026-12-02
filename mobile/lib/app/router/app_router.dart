@@ -11,7 +11,7 @@ import '../../features/splash/presentation/welcome_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
-    initialLocation: '/',
+    initialLocation: LocalBackendSession.production ? '/login' : '/',
     redirect: (context, state) {
       if (LocalBackendSession.production && ['/home', '/exams'].contains(state.matchedLocation)) {
         return '/login';

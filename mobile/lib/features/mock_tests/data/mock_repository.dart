@@ -12,6 +12,22 @@ class MockRepository {
     return (response.data ?? []).map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
+  Future<Map<String, dynamic>?> recovery() async {
+    final response = await _client.get<Map<String, dynamic>>('attempts/mock/recovery');
+    final attempt = response.data?['attempt'];
+    return attempt is Map ? Map<String, dynamic>.from(attempt) : null;
+  }
+
+  Future<Map<String, dynamic>> recover(String id, String password) async {
+    final response = await _client.post<Map<String, dynamic>>(
+      '${_path(id)}/recover',
+      data: {'action': 'finalize_saved_answers', 'password': password},
+    );
+    final result = _body(response)['result'];
+    if (result is! Map) throw const FormatException('Missing recovery result');
+    return Map<String, dynamic>.from(result);
+  }
+
   Future<Map<String, dynamic>> start(
     String blueprintId,
     String idempotencyKey,
