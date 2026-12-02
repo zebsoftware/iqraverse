@@ -13,6 +13,7 @@ import '../../practice/presentation/live_practice_screen.dart';
 import '../../mock_tests/presentation/live_mock_screen.dart';
 import 'auth_screen.dart';
 import '../../courses/presentation/topic_learning_screen.dart';
+import '../../courses/presentation/live_courses_screen.dart';
 import '../../practice/data/live_practice_repository.dart';
 
 class LocalBackendScreen extends StatefulWidget {
@@ -230,9 +231,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     } else if (_tab == 3 && _preview) {
       children.addAll([Text('$name study preview', style: theme.textTheme.headlineMedium), const Text('Sample study material, not the live NSCT syllabus.'), FilledButton(onPressed: _study, child: const Text('Explore sample subjects'))]);
     } else if (_tab == 3) {
-      children.addAll([Text('Courses', style: theme.textTheme.headlineMedium),
-        const Text('Study published lessons by subject and topic.'),
-        for (final subject in _subjects) Card(child: ExpansionTile(leading: const Icon(Icons.menu_book_outlined), title: Text('${subject['name']}'), children: [for (final topic in subject['topics'] as List? ?? []) ListTile(title: Text('${topic['name']}'), trailing: const Icon(Icons.chevron_right), onTap: _available('learning') ? () => _openLessons(topic['id'] as String, '${topic['name']}') : null)]))]);
+      // The dedicated live courses screen owns this tab.
     } else {
       children.addAll([
         Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineSmall),
@@ -256,7 +255,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
       appBar: AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
         TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
       ]))),
-      body: SafeArea(child: _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(session: session, variant: variant, embedded: true) : ListView(padding: const EdgeInsets.all(20), children: [
+      body: SafeArea(child: _tab == 3 && !_preview ? LiveCoursesScreen(session: session, subjects: _subjects, learningEnabled: _available('learning')) : _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(session: session, variant: variant, embedded: true) : ListView(padding: const EdgeInsets.all(20), children: [
         if (!LocalBackendSession.production) const Text('Local development · server data'),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
@@ -640,10 +639,12 @@ class _CourseProgressScreenState extends State<_CourseProgressScreen> {
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Unable to load progress.'),
-          TextButton(onPressed: () => setState(() => _data = _load()), child: const Text('Retry')),
-        ]));
+        if (snapshot.hasError) {
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Unable to load progress.'),
+            TextButton(onPressed: () => setState(() => _data = _load()), child: const Text('Retry')),
+          ]));
+        }
         final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>().toList();
         return ListView(padding: const EdgeInsets.all(20), children: [
           Text('Your courses', style: Theme.of(context).textTheme.headlineSmall),
