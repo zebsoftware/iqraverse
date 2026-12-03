@@ -48,6 +48,8 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       !LocalBackendSession.production || _capabilities[key] == true;
   late bool _register = widget.register;
   int _tab = 0;
+  final Set<int> _visitedTabs = {0};
+  int _practiceRequest = 0;
   Exam _activeExam = Exam.nsct;
   bool get _preview => _activeExam != Exam.nsct;
   DateTime? _lastBack;
@@ -134,6 +136,8 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     final selected = topics.where(validTopics.contains).toList();
     setState(() {
       _practiceTopics = selected;
+      _practiceRequest++;
+      _visitedTabs.add(2);
       _tab = 2;
       _lastBack = null;
     });
@@ -143,8 +147,8 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     if (index == _tab) return;
     setState(() {
       _tab = index;
+      _visitedTabs.add(index);
       _lastBack = null;
-      _practiceTopics = const [];
     });
     if (index == 0) _refreshProgress();
   }
@@ -322,7 +326,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
         LocalBackendSession.staging ||
             (LocalBackendSession.production && caps['catalog'] != true)
         ? <Map<String, dynamic>>[]
-        : await CatalogRepository(session.client).variants();
+        : await session.cachedCatalog('variants', CatalogRepository(session.client).variants);
     if (!mounted) return;
     setState(() {
       session.user = account ?? session.user;
@@ -331,6 +335,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       _selected = null;
       _subjects = [];
       _catalogLoaded = false;
+      _visitedTabs..clear()..add(_tab);
       _resetProgress();
       _lastTopicId = null;
       _lastTopicTitle = null;
@@ -344,6 +349,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     if (!mounted) return;
     setState(() {
       _selected = variant;
+      _visitedTabs..clear()..add(0);
       _subjects = [];
       _catalogLoaded = false;
       _tab = 0;
@@ -353,9 +359,12 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     });
     await session.ensureAccess();
     _refreshProgress();
-    final subjects = await CatalogRepository(session.client).subjects(
-      variant['id'] as String,
-      syllabusVersionId: variant['activeSyllabusId'] as String,
+    final subjects = await session.cachedCatalog(
+      'subjects:${variant['id']}:${variant['activeSyllabusId']}',
+      () => CatalogRepository(session.client).subjects(
+        variant['id'] as String,
+        syllabusVersionId: variant['activeSyllabusId'] as String,
+      ),
     );
     if (!mounted) return;
     setState(() {
@@ -394,6 +403,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     if (!mounted || next == null || next == _activeExam) return;
     setState(() {
       _activeExam = next;
+      _visitedTabs..clear()..add(_tab);
       _practiceTopics = const [];
     });
     if (!_preview) _refreshProgress();
@@ -409,6 +419,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       _capabilities = {};
       _catalogLoaded = false;
       _activeExam = Exam.nsct;
+      _visitedTabs..clear()..add(0);
       _tab = 0;
       _resetProgress();
       _lastTopicId = null;
@@ -734,26 +745,29 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                 ),
               ),
         body: SafeArea(
-          child: _tab == 3 && !_preview
-              ? LiveCoursesScreen(
-                  key: ValueKey(variant['id']),
-                  session: session,
-                  subjects: _subjects,
-                  learningEnabled: _available('learning'),
-                )
-              : _tab == 2 && _preview
-              ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam)
-              : _tab == 2 && _available('practice')
-              ? LivePracticeScreen(
-                  key: ValueKey(variant['id']),
-                  session: session,
-                  variant: variant,
-                  subjects: _subjects,
-                  initialTopicIds: _practiceTopics,
-                  onGraded: _invalidateProgress,
-                  embedded: true,
-                )
-              : ListView(
+          child: IndexedStack(
+            index: _tab,
+            children: [
+              for (var index = 0; index < 5; index++)
+                if (!_visitedTabs.contains(index))
+                  const SizedBox.shrink()
+                else if (index == 3 && !_preview && _catalogLoaded)
+                  LiveCoursesScreen(
+                    key: ValueKey('courses-${variant['id']}-${variant['activeSyllabusId']}'),
+                    session: session, subjects: _subjects,
+                    learningEnabled: _available('learning'),
+                  )
+                else if (index == 2 && _preview)
+                  PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam)
+                else if (index == 2 && _available('practice') && _catalogLoaded)
+                  LivePracticeScreen(
+                    key: ValueKey('practice-${variant['id']}-${variant['activeSyllabusId']}'),
+                    session: session, variant: variant, subjects: _subjects,
+                    initialTopicIds: _practiceTopics, requestVersion: _practiceRequest,
+                    onGraded: _invalidateProgress, embedded: true,
+                  )
+                else if (index == _tab)
+                  ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
                     if (!LocalBackendSession.production)
@@ -772,7 +786,11 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                     if (_message != null) Text(_message!),
                     ...children,
                   ],
-                ),
+                )
+                else
+                  const SizedBox.shrink(),
+            ],
+          ),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,

@@ -13,6 +13,7 @@ class LivePracticeScreen extends StatefulWidget {
     required this.variant,
     required this.subjects,
     this.initialTopicIds = const [],
+    this.requestVersion = 0,
     this.onGraded,
     this.embedded = false,
   });
@@ -21,6 +22,7 @@ class LivePracticeScreen extends StatefulWidget {
   final List<Map<String, dynamic>> subjects;
   final bool embedded;
   final List<String> initialTopicIds;
+  final int requestVersion;
   final VoidCallback? onGraded;
 
   @override
@@ -36,6 +38,17 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
     super.initState();
     _topics.addAll(widget.initialTopicIds);
     _focusTopicSubject();
+  }
+
+  @override
+  void didUpdateWidget(covariant LivePracticeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.requestVersion != oldWidget.requestVersion && !_busy && _attempt == null) {
+      _topics..clear()..addAll(widget.initialTopicIds);
+      _subjectId = null;
+      _focusTopicSubject();
+      _key = null;
+    }
   }
 
   void _focusTopicSubject() {

@@ -23,6 +23,21 @@ class LocalBackendSession {
   Map<String, dynamic>? user;
   DateTime? _expires;
   Future<void>? _refreshing;
+  final Map<String, (DateTime, List<Map<String, dynamic>>)> _catalogCache = {};
+
+  Future<List<Map<String, dynamic>>> cachedCatalog(String key, Future<List<Map<String, dynamic>>> Function() load) async {
+    await ensureAccess();
+    final account = user?['id'];
+    final cached = _catalogCache[key];
+    if (cached != null && DateTime.now().difference(cached.$1) < const Duration(minutes: 5)) return cached.$2;
+    final value = await load();
+    if (user?['id'] == account && account != null) {
+      if (_catalogCache.length >= 8) _catalogCache.remove(_catalogCache.keys.first);
+      _catalogCache[key] = (DateTime.now(), value);
+    }
+    return value;
+  }
+
 
   void _check() {
     if (!enabled) throw StateError('Local backend mode is disabled.');
@@ -128,6 +143,10 @@ class LocalBackendSession {
         'auth/refresh', options: _native, data: {'refreshToken': token},
       );
       await _accept(response.data);
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 400 || status == 401 || status == 403) await clear();
+      rethrow;
     } catch (_) {
       await clear();
       rethrow;
@@ -146,6 +165,7 @@ class LocalBackendSession {
   }
 
   Future<void> clear() async {
+    _catalogCache.clear();
     user = null;
     _expires = null;
     client.options.headers.remove('Authorization');

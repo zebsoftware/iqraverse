@@ -39,6 +39,14 @@ jobs:
         continue-on-error: true
       - run: flutter analyze
       - run: flutter test
+      - name: Build universal Android release APK
+        run: flutter build apk --release --target-platform=android-arm,android-arm64,android-x64 --dart-define=IQRA_PRODUCTION_BACKEND=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqraverse-production-apk-universal
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
       - name: Build production-connected Android release APKs
         run: flutter build apk --release --split-per-abi --dart-define=IQRA_PRODUCTION_BACKEND=true
       - uses: actions/upload-artifact@v4
@@ -59,3 +67,13 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-x86_64-release.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Check APK size budgets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for apk in Path('build/app/outputs/flutter-apk').glob('*.apk'):
+              size = apk.stat().st_size
+              budget = 65_000_000 if apk.name == 'app-release.apk' else 25_000_000
+              print(f'{apk.name}: {size/1e6:.2f} MB (budget {budget/1e6:.0f} MB)')
+              assert size <= budget, f'{apk.name} exceeds size budget'
+          PY
