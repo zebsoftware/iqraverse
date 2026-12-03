@@ -1,3 +1,4 @@
+import '../../../core/widgets/exam_result_panel.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -234,31 +235,14 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     final time = '${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}';
     final item = _items.isEmpty ? null : _items[_index] as Map;
     return PopScope(canPop: !_active && !_busy, child: Scaffold(
-      appBar: AppBar(title: Text(_active ? time : 'NSCT Test'), automaticallyImplyLeading: !_active),
+      appBar: AppBar(title: Text(_active ? time : _result != null ? 'NSCT' : 'NSCT Test'), automaticallyImplyLeading: !_active),
       body: SafeArea(child: ListView(key: ValueKey(_active ? _index : -1), padding: const EdgeInsets.all(20), children: [
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
         if (_error != null) Text(_error!),
         if (_result != null) ...[
-          Text('Server-graded result', style: theme.textTheme.headlineSmall),
-          if (_result!['contentQuality'] == 'provisional') const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Provisional score'), subtitle: Text('Some source answers have not been independently verified.'))),
-          Text('${_result!['earnedMarks']} / ${_result!['availableMarks']}', style: theme.textTheme.displayMedium),
-          Text('Completion: ${_result!['completionReason'] ?? 'submitted'}'),
-          Text('Subject-wise performance', style: theme.textTheme.titleLarge),
-          for (final subject in _result!['subjectBreakdown'] as List? ?? [])
-            Builder(builder: (context) {
-              final earned = (subject['earnedMarks'] as num).toDouble();
-              final available = (subject['availableMarks'] as num).toDouble();
-              final fraction = available > 0 ? (earned / available).clamp(0.0, 1.0).toDouble() : 0.0;
-              return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('${subject['subjectName']}'),
-                Text('${subject['earnedMarks']} / ${subject['availableMarks']} marks · ${(fraction * 100).round()}%'),
-                LinearProgressIndicator(value: fraction),
-                Text('Correct: ${subject['correct']} · Incorrect: ${subject['incorrect']} · Skipped: ${subject['unanswered']}'),
-              ])));
-            }),
-          for (final row in _result!['review'] as List? ?? [])
-            Card(child: ListTile(title: Text('${row['gradingStatus']}'), subtitle: Text('${row['explanation'] ?? ''}'))),
-          FilledButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Return to Test')),
+          ExamResultPanel(result: _result!,
+            subjects: (_result!['subjectBreakdown'] as List? ?? []).whereType<Map>().map((s) => Map<String,dynamic>.from(s)).toList(),
+            onContinue: () => Navigator.pop(context)),
         ] else if (_recovery != null) ...[
           const Text('Previous secure attempt', style: TextStyle(fontWeight: FontWeight.bold)),
           const Text('Your previous session is unavailable. You can finalize its saved answers with your password; active sessions cannot be transferred.'),

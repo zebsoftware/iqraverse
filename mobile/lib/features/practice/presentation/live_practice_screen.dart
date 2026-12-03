@@ -1,3 +1,4 @@
+import '../../../core/widgets/exam_result_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/local_backend_session.dart';
@@ -78,6 +79,15 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
     }
   }
 
+  Map<String, dynamic> _resultSubject(Map<String, dynamic> result, Map<String, dynamic> subject) {
+    for (final row in (result['subjectBreakdown'] as List? ?? []).whereType<Map>()) {
+      if (row['subjectId'] == subject['id'] || row['subjectName'] == subject['name']) {
+        return Map<String,dynamic>.from(row);
+      }
+    }
+    return {'subjectName': subject['name']};
+  }
+
   @override
   Widget build(BuildContext context) {
     final attempt = _attempt;
@@ -93,16 +103,12 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
           if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
           if (_error != null) Text(_error!),
           if (result != null) ...[
-            Text('${result['earnedMarks']} / ${result['availableMarks']}',
-              style: Theme.of(context).textTheme.displaySmall),
-            const Text('Server-graded practice result'),
-            if (result['contentQuality'] == 'provisional') const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Provisional score'), subtitle: Text('Some source answers have not been independently verified.'))),
-            for (final review in (result['review'] as List? ?? []))
-              Card(child: ListTile(title: Text('${review['gradingStatus']}'),
-                subtitle: Text('${review['explanation'] ?? ''}'))),
-            FilledButton(onPressed: _busy ? null : () => setState(() {
-              _attempt = null; _result = null; _key = null;
-            }), child: const Text('New practice')),
+            ExamResultPanel(result: result,
+              subjects: [
+                for (final subject in _subjects) _resultSubject(result, subject),
+              ],
+              continueLabel: 'New practice',
+              onContinue: () => setState(() { _attempt = null; _result = null; _key = null; })),
           ] else if (attempt != null && item != null) ...[
             Text('Question ${_index + 1} / ${items.length}', style: theme.textTheme.titleLarge),
             Text('${_answers.length} answers saved'),
