@@ -470,6 +470,8 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           children: [
             Text('IqraVerse', style: theme.textTheme.titleLarge),
             Chip(
+              shape: const StadiumBorder(),
+              side: BorderSide(color: colors.outline),
               avatar: Icon(
                 Icons.assignment_outlined,
                 size: 17,
@@ -711,7 +713,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        appBar: _tab == 0
+        appBar: _tab == 0 || (_tab == 2 && !_preview && _available('practice'))
             ? null
             : _tab == 4
             ? AppBar(

@@ -232,6 +232,19 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           label: Text('${subject['name']}'),
+                          labelStyle: TextStyle(
+                            color: _subjectId == subject['id']
+                                ? colors.onPrimary
+                                : colors.onSurfaceVariant,
+                          ),
+                          shape: const StadiumBorder(),
+                          side: BorderSide(
+                            color: _subjectId == subject['id']
+                                ? colors.primary
+                                : colors.outline,
+                          ),
+                          showCheckmark: false,
+                          selectedColor: colors.primary,
                           selected: _subjectId == subject['id'],
                           onSelected: _busy
                               ? null
@@ -307,6 +320,15 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                     for (final level in difficulties)
                       ChoiceChip(
                         label: Text(_difficultyName(level)),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        labelStyle: TextStyle(
+                          color: _difficulty == level
+                              ? colors.onPrimary
+                              : colors.onSurfaceVariant,
+                        ),
+                        side: BorderSide.none,
+                        showCheckmark: false,
+                        selectedColor: colors.primary,
                         selected: _difficulty == level,
                         onSelected: _busy
                             ? null

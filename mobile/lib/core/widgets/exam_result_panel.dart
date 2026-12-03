@@ -164,6 +164,7 @@ class ExamResultPanel extends StatelessWidget {
               children: [
                 Text('Results', style: theme.textTheme.headlineMedium),
                 Chip(
+                  shape: const StadiumBorder(),
                   label: Text(reason, style: TextStyle(color: reasonColor)),
                   side: BorderSide(color: reasonColor),
                   backgroundColor: Colors.transparent,
