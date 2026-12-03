@@ -1,4 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/theme_provider.dart';
 import 'package:dio/dio.dart';
 import '../../exams/domain/exam.dart';
 import '../../practice/presentation/practice_screen.dart';
@@ -16,15 +18,15 @@ import '../../courses/presentation/topic_learning_screen.dart';
 import '../../courses/presentation/live_courses_screen.dart';
 import '../../practice/data/live_practice_repository.dart';
 
-class LocalBackendScreen extends StatefulWidget {
+class LocalBackendScreen extends ConsumerStatefulWidget {
   const LocalBackendScreen({super.key, this.register = false});
   final bool register;
 
   @override
-  State<LocalBackendScreen> createState() => _LocalBackendScreenState();
+  ConsumerState<LocalBackendScreen> createState() => _LocalBackendScreenState();
 }
 
-class _LocalBackendScreenState extends State<LocalBackendScreen> {
+class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   final session = LocalBackendSession();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -42,13 +44,24 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   Exam _activeExam = Exam.nsct;
   bool get _preview => _activeExam != Exam.nsct;
   DateTime? _lastBack;
+  Future<Map<String, dynamic>>? _homeProgress;
+  String? _lastTopicId;
+  String? _lastTopicTitle;
+  void _refreshProgress() {
+    final variant = _selected;
+    if (variant != null && !_preview && _available('practice')) {
+      _homeProgress = LivePracticeRepository(session).progress(variant['id'] as String, variant['activeSyllabusId'] as String);
+    } else {
+      _homeProgress = null;
+    }
+  }
   void _openTab(int index) {
     if (index == _tab) return;
-    setState(() { _tab = index; _lastBack = null; });
+    setState(() { _tab = index; _lastBack = null; if (index == 0) _refreshProgress(); });
   }
   void _back() {
     if (_tab != 0) {
-      setState(() { _tab = 0; _lastBack = null; });
+      setState(() { _tab = 0; _lastBack = null; _refreshProgress(); });
       return;
     }
     final now = DateTime.now();
@@ -61,6 +74,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
   }
   Future<void> _openLessons(String topicId, String title) async {
     if (!mounted) return;
+    setState(() { _lastTopicId = topicId; _lastTopicTitle = title; });
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => TopicLearningScreen(session: session, topicId: topicId, title: title),
     ));
@@ -145,6 +159,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
       _selected = null;
       _subjects = [];
       _catalogLoaded = false;
+      _homeProgress = null; _lastTopicId = null; _lastTopicTitle = null;
     });
     if (LocalBackendSession.production && variants.length == 1) await _choose(variants.single);
   }
@@ -157,7 +172,132 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     if (!mounted) return;
     setState(() {
       _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0; _lastBack = null;
+      _refreshProgress();
     });
+  }
+
+  Widget _examPicker() => DropdownButton<Exam>(
+    value: _activeExam, isExpanded: true, underline: const SizedBox.shrink(),
+    onChanged: _busy ? null : (exam) {
+      if (exam != null) setState(() { _activeExam = exam; _refreshProgress(); });
+    },
+    items: [for (final exam in Exam.values) DropdownMenuItem(value: exam, child: Text(exam.label))],
+  );
+
+  Widget _appearance() {
+    final mode = ref.watch(themeModeProvider);
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
+        const Text('Choose your app theme'),
+        const SizedBox(height: 12),
+        Wrap(spacing: 12, children: [
+          for (final choice in [ThemeMode.light, ThemeMode.dark])
+            ChoiceChip(avatar: Icon(choice == ThemeMode.light ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+              label: Text(choice == ThemeMode.light ? 'Light' : 'Dark'), selected: mode == choice,
+              onSelected: (_) => ref.read(themeModeProvider.notifier).select(choice)),
+        ]),
+      ],
+    )));
+  }
+
+  Widget _homePanel(BuildContext context, Widget child, {bool accent = false}) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16), padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accent ? colors.secondary : colors.outline)),
+      child: child,
+    );
+  }
+
+  Widget _home(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    final topics = <String, String>{
+      for (final subject in _subjects)
+        for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
+          if (topic['id'] is String) topic['id'] as String: '${topic['name']}',
+    };
+    final canPractice = _preview || _available('practice');
+    final canResume = !_preview && _lastTopicId != null && _lastTopicTitle != null && _available('learning');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('IqraVerse · $greeting', style: theme.textTheme.titleSmall?.copyWith(color: colors.primary)),
+          Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineMedium),
+        ])),
+        const SizedBox(width: 12),
+        Container(width: 102, padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: colors.secondary)),
+          child: _examPicker()),
+      ]),
+      const SizedBox(height: 24),
+      if (_preview) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Sample preview · not server graded')),
+      _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('CONTINUE LEARNING', style: theme.textTheme.labelLarge?.copyWith(color: colors.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        Text(canResume ? _lastTopicTitle! : 'Explore your syllabus', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text(canResume ? 'Last opened topic · this session' : _preview ? 'Sample study material' : '${_subjects.length} subjects · ${topics.length} topics'),
+        const SizedBox(height: 16),
+        Align(alignment: Alignment.centerRight, child: FilledButton(
+          onPressed: canResume ? () => _openLessons(_lastTopicId!, _lastTopicTitle!) : _study,
+          child: Text(canResume ? 'Resume' : 'Start learning'))),
+      ])),
+      FutureBuilder<Map<String, dynamic>>(future: _homeProgress, builder: (context, snapshot) {
+        final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>()
+          .where((r) => r['status'] == 'weak' && r['accuracy'] is num && topics.containsKey(r['topicId'])).toList()
+          ..sort((a,b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
+        final weakest = rows.isEmpty ? null : rows.first;
+        return _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('RECOMMENDED NEXT', style: theme.textTheme.labelLarge?.copyWith(color: colors.secondary)),
+          const SizedBox(height: 8),
+          Text(weakest == null ? 'Build a focused quiz' : 'Revise ${topics[weakest['topicId']]}', style: theme.textTheme.titleLarge),
+          Text(weakest == null ? 'Practice to discover your weak topics.' : 'Your lowest assessed practice accuracy'),
+          TextButton(onPressed: canPractice ? () => _openTab(2) : null, child: const Text('Open practice')),
+        ]), accent: true);
+      }),
+      LayoutBuilder(builder: (context, constraints) {
+        final actions = <(String,String,Color,VoidCallback?)>[
+          ('Syllabus', _preview ? 'Sample topics' : '${topics.length} topics', colors.secondary, _study),
+          ('Build quiz', 'Your topics', colors.primary, canPractice ? () => _openTab(2) : null),
+          ('Mock exam', _preview ? 'Sample test' : '100 Qs · 120 min', const Color(0xFF15966E), () => _openTab(1)),
+        ];
+        final width = (constraints.maxWidth - 16) / 3;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final action in actions) SizedBox(width: width < 95 ? constraints.maxWidth : width,
+            child: InkWell(onTap: action.$4, borderRadius: BorderRadius.circular(18),
+              child: _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.circle, size: 10, color: action.$3), const SizedBox(height: 8),
+                Text(action.$1, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4), Text(action.$2, style: theme.textTheme.bodySmall),
+              ])))),
+        ]);
+      }),
+      _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [Expanded(child: Text('Needs attention', style: theme.textTheme.titleLarge)), const Text('Practice only')]),
+        const SizedBox(height: 12),
+        FutureBuilder<Map<String, dynamic>>(future: _homeProgress, builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Text('Loading your progress…');
+          if (snapshot.hasError) return TextButton(onPressed: () => setState(_refreshProgress), child: const Text('Retry progress'));
+          final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>()
+            .where((r) => r['status'] == 'weak' && r['accuracy'] is num && topics.containsKey(r['topicId'])).toList()
+            ..sort((a,b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
+          if (rows.isEmpty) return const Text('No assessed weak topics yet. Complete practice to see recommendations.');
+          return Column(children: [
+            for (final row in rows.take(3)) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(children: [
+              Row(children: [Expanded(child: Text(topics[row['topicId']]!)), Text('${row['accuracy']}%', style: TextStyle(color: colors.error, fontWeight: FontWeight.bold))]),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: ((row['accuracy'] as num)/100).clamp(0.0,1.0).toDouble(), color: colors.error, borderRadius: BorderRadius.circular(8)),
+            ])),
+          ]);
+        }),
+        TextButton(onPressed: canPractice ? _progress : null, child: const Text('View progress')),
+      ])),
+    ]);
   }
 
   Widget _dashboard(BuildContext context) {
@@ -166,50 +306,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     final name = _activeExam.label;
     final children = <Widget>[];
     if (_tab == 0) {
-      children.addAll([
-        Align(alignment: Alignment.centerLeft, child: Chip(avatar: Icon(Icons.check_circle_outline, color: theme.colorScheme.primary, size: 18), label: Text('$name active'))),
-        const SizedBox(height: 12),
-        Text('Your study space', style: theme.textTheme.headlineMedium),
-        Text('Welcome, ${session.user?['displayName'] ?? 'Student'}'),
-        const SizedBox(height: 16),
-        if (_preview) const Text('Preview exam · sample content only'),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(colors: [Color(0xFF293344), Color(0xFF161B22)]),
-            border: Border.all(color: const Color(0xFF394353)),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.auto_stories_rounded, size: 36, color: Color(0xFFED986E)),
-            const SizedBox(height: 16),
-            Text('Learn with purpose.', style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white)),
-            const SizedBox(height: 8),
-            const Text('Explore your syllabus, strengthen your knowledge and practice at your own pace.', style: TextStyle(color: Color(0xFFD1D5DB))),
-            const SizedBox(height: 18),
-            FilledButton.icon(onPressed: _study, icon: const Icon(Icons.arrow_forward), label: const Text('Explore syllabus')),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        if (!_preview) Row(children: [
-          Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${_subjects.length}', style: theme.textTheme.headlineMedium),
-            const Text('Subjects'),
-          ])))),
-          const SizedBox(width: 10),
-          Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${_subjects.fold<int>(0, (n, s) => n + ((s['topics'] as List?)?.length ?? 0))}', style: theme.textTheme.headlineMedium),
-            const Text('Syllabus topics'),
-          ])))),
-        ]),
-        Text('Quick actions', style: theme.textTheme.titleLarge),
-        Card(child: ListTile(leading: const Icon(Icons.quiz_outlined), title: const Text('Build my quiz'),
-          subtitle: const Text('Practice questions and review your results'), onTap: _preview || _available('practice') ? () => _openTab(2) : null)),
-        Card(child: ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Mock examination'),
-          subtitle: const Text('Fixed pattern · Secure mode'), onTap: () => _openTab(1))),
-        Card(child: ListTile(leading: const Icon(Icons.insights_outlined), title: const Text('My progress'),
-          subtitle: const Text('Review your learning progress'), onTap: _preview || _available('practice') ? _progress : null)),
-      ]);
+      children.add(_home(context));
     } else if (_tab == 1 && _preview) {
       children.addAll([Text('$name mock preview', style: theme.textTheme.headlineMedium), const Text('Timed sample only. Not a server-graded full examination.'), const SizedBox(height: 20), FilledButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MockPreviewScreen(exam: _activeExam))), child: const Text('Start sample test'))]);
     } else if (_tab == 1) {
@@ -238,26 +335,24 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
         Text('${session.user?['email'] ?? ''}'),
         const SizedBox(height: 16),
         if (LocalBackendSession.production) FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
+        _appearance(),
         Text('Examination preferences', style: theme.textTheme.titleLarge),
-        for (final exam in Exam.values) Card(child: ListTile(
-          leading: const Icon(Icons.school_outlined),
-          title: Text(exam.label), subtitle: Text(exam == Exam.nsct ? 'Live examination' : 'Sample preview'),
-          trailing: exam == _activeExam ? const Icon(Icons.check_circle) : const Icon(Icons.chevron_right),
-          onTap: _busy ? null : () => setState(() { _activeExam = exam; _tab = 0; }))),
+        _examPicker(),
+        Text(_preview ? 'Sample preview' : 'Live examination'),
         OutlinedButton(onPressed: _busy ? null : () => _run(() async {
           try { await session.logout(); } finally {
-            _variants = []; _selected = null; _subjects = []; _catalogLoaded = false;
+            _variants = []; _selected = null; _subjects = []; _catalogLoaded = false; _homeProgress = null; _lastTopicId = null; _lastTopicTitle = null;
           }
         }), child: const Text('Sign out')),
       ]);
     }
     return PopScope(canPop: false, onPopInvokedWithResult: (didPop, result) { if (!didPop) _back(); }, child: Scaffold(
-      appBar: AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
+      appBar: _tab == 0 ? null : AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
         TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
       ]))),
-      body: SafeArea(child: _tab == 3 && !_preview ? LiveCoursesScreen(session: session, subjects: _subjects, learningEnabled: _available('learning')) : _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(session: session, variant: variant, embedded: true) : ListView(padding: const EdgeInsets.all(20), children: [
+      body: SafeArea(child: _tab == 3 && !_preview ? LiveCoursesScreen(key: ValueKey(variant['id']), session: session, subjects: _subjects, learningEnabled: _available('learning')) : _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(key: ValueKey(variant['id']), session: session, variant: variant, embedded: true) : ListView(padding: const EdgeInsets.all(20), children: [
         if (!LocalBackendSession.production) const Text('Local development · server data'),
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
         if (_message != null) Text(_message!),
         ...children,
       ])),
@@ -301,17 +396,18 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('IqraVerse')),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
         if (_message != null) Text(_message!),
         if (_tab == 4) ...[
           const Icon(Icons.account_circle_outlined, size: 72),
           Text('$name', style: theme.textTheme.headlineSmall),
           Text('${session.user?['email'] ?? ''}'),
           const SizedBox(height: 20),
+          _appearance(),
           FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
           OutlinedButton(onPressed: _busy ? null : () => _run(() async {
             try { await session.logout(); } finally {
-              _variants = []; _selected = null; _subjects = []; _capabilities = {}; _catalogLoaded = false; _tab = 0;
+              _variants = []; _selected = null; _subjects = []; _capabilities = {}; _catalogLoaded = false; _tab = 0; _homeProgress = null; _lastTopicId = null; _lastTopicTitle = null;
             }
           }), child: const Text('Sign out')),
         ] else ...[
@@ -443,7 +539,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
                         : _register ? 'Start your journey toward exam success.' : 'Sign in to continue your learning journey.',
                       style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 28),
-                    if (_busy) const LinearProgressIndicator(),
+                    if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
                     if (_message != null) Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: Text(_message!),
@@ -533,7 +629,7 @@ class _LocalBackendScreenState extends State<LocalBackendScreen> {
             const SizedBox(height: 16),
             OutlinedButton(onPressed: _busy ? null : () => _run(_health), child: const Text('Check backend health')),
           ],
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
           if (_message != null) Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(_message!),

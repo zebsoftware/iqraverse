@@ -39,7 +39,7 @@ abstract final class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
       ),
       navigationBarTheme: const NavigationBarThemeData(
-        height: 76,
+        height: 72,
         elevation: 0,
       ),
       textTheme: const TextTheme(
@@ -59,6 +59,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.lightBackground,
       colorScheme: const ColorScheme.light(
         primary: AppColors.lightPrimary,
+        secondary: Color(0xFF5652A5),
         onPrimary: Colors.white,
         surface: AppColors.lightSurface,
         onSurface: AppColors.lightText,
@@ -85,7 +86,7 @@ abstract final class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
       ),
       navigationBarTheme: const NavigationBarThemeData(
-        height: 76,
+        height: 72,
         elevation: 0,
       ),
       textTheme: const TextTheme(

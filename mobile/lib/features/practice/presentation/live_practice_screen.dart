@@ -90,7 +90,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           if (!LocalBackendSession.production) const Text('Development connection'),
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
           if (_error != null) Text(_error!),
           if (result != null) ...[
             Text('${result['earnedMarks']} / ${result['availableMarks']}',

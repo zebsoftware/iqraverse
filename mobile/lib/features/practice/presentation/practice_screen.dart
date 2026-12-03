@@ -52,7 +52,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
               ],
               onChanged: (value) => setState(() {
                 _subject = value ?? -1;
-                _count = _matching.length.clamp(1, _count).toInt();
+                _count = _matching.isEmpty ? 1 : _count.clamp(1, _matching.length).toInt();
               }),
             ),
             const SizedBox(height: 16),
@@ -66,7 +66,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
               ],
               onChanged: (value) => setState(() {
                 _difficulty = value == null || value == 'mixed' ? null : Difficulty.values.byName(value);
-                _count = _matching.length.clamp(1, _count).toInt();
+                _count = _matching.isEmpty ? 1 : _count.clamp(1, _matching.length).toInt();
               }),
             ),
           ]),
