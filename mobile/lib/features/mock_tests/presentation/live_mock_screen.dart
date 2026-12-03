@@ -44,9 +44,11 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   final _snapshotClock = Stopwatch();
   final _pending = <String>[];
   final _answers = <String, String>{};
+  String? _savingItem, _savingOption;
   ScreenAwayTracker _away = ScreenAwayTracker(grace: const Duration(seconds: 3), newEventId: _uuid);
   Future<void> _storageQueue = Future<void>.value();
   Timer? _timer;
+  final _clockSeconds = ValueNotifier<int>(0);
   Map<String, dynamic>? _blueprint, _attempt, _result, _recovery;
   DateTime? _serverTime, _deadline;
   int _index = 0, _violations = 0;
@@ -74,7 +76,10 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
       if (!mounted || !_active) return;
       final event = _away.check(_elapsed.elapsed);
       if (event != null) _queue(event);
-      if (_foreground) setState(() {});
+      if (_foreground) {
+        _clockSeconds.value = _remaining.inSeconds;
+        if (event != null || _remaining == Duration.zero) setState(() {});
+      }
       _trySync();
     });
     unawaited(_run(_load));
@@ -214,6 +219,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     _serverTime = DateTime.parse(a['serverTime'] as String);
     _deadline = DateTime.parse(a['deadlineAt'] as String);
     _snapshotClock..reset()..start();
+    if (mounted) _clockSeconds.value = _remaining.inSeconds;
     _violations = max(_violations, (a['integrity'] as Map?)?['countedViolations'] as int? ?? 0);
     _answers.clear();
     for (final row in a['savedAnswers'] as List? ?? []) {
@@ -281,6 +287,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
       final event = _away.resume(_elapsed.elapsed);
       if (event != null) _queue(event);
       _needsSync = true;
+      _clockSeconds.value = _remaining.inSeconds;
       _retrySyncAt = Duration.zero;
       setState(() {});
       _trySync();
@@ -292,8 +299,14 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
         _violations >= _violationLimit || _remaining == Duration.zero) {
       return;
     }
-    await _repo.saveAnswer(_id!, item, option);
-    _answers[item] = option;
+    _savingItem = item; _savingOption = option;
+    if (mounted) setState(() {});
+    try {
+      await _repo.saveAnswer(_id!, item, option);
+      _answers[item] = option;
+    } finally {
+      _savingItem = null; _savingOption = null;
+    }
   }
 
   Future<void> _submit() async {
@@ -309,6 +322,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _clockSeconds.dispose();
     if (_protected) unawaited(_secure.invokeMethod<void>('setSecure', false).catchError((Object _) {}));
     super.dispose();
   }
@@ -335,11 +349,12 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
       );
     }
     final theme = Theme.of(context);
-    final seconds = _remaining.inSeconds;
-    final time = '${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}';
     final item = _items.isEmpty ? null : _items[_index] as Map;
     return PopScope(canPop: !_active && !_busy, child: Scaffold(
-      appBar: AppBar(title: Text(_active ? time : 'NSCT Test'), automaticallyImplyLeading: !_active),
+      appBar: AppBar(title: _active ? ValueListenableBuilder<int>(
+        valueListenable: _clockSeconds,
+        builder: (context, seconds, child) => Text('${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}'),
+      ) : const Text('NSCT Test'), automaticallyImplyLeading: !_active),
       body: SafeArea(child: ListView(key: ValueKey(_active ? _index : -1), padding: const EdgeInsets.all(20), children: [
         if (_busy) const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
         if (_error != null) Text(_error!),
@@ -353,6 +368,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
         ] else if (_active && item != null) ...[
           Text('Question ${_index + 1} / ${_items.length}', style: theme.textTheme.headlineSmall),
           Text('${_answers.length} answers saved'),
+          if (_savingItem != null) const Text('Saving answer…'),
           Text('App switches counted: $_violations / $_violationLimit'),
           if (_pending.isNotEmpty) Text('${_pending.length} awaiting confirmation'),
           if (_violations >= _violationLimit) const Text('Finalizing your test…'),
@@ -361,8 +377,8 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           const SizedBox(height: 22),
           Text('${item['prompt']}', style: theme.textTheme.titleLarge),
           for (final option in item['options'] as List)
-            Card(child: ListTile(title: Text('${option['label']}'), selected: _answers[item['id']] == option['id'],
-              leading: Icon(_answers[item['id']] == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+            Card(child: ListTile(title: Text('${option['label']}'), selected: (_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id'],
+              leading: Icon((_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
               onTap: _canAnswer ? () => _run(() => _save(item['id'] as String, option['id'] as String)) : null)),
           const SizedBox(height: 20),
           OutlinedButton(onPressed: !_canAnswer || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),

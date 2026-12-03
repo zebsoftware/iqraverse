@@ -73,6 +73,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
   Map<String, dynamic>? _attempt;
   Map<String, dynamic>? _result;
   final _answers = <String, String>{};
+  String? _savingItem, _savingOption;
   String _difficulty = 'mixed';
   int _count = 5;
   int _index = 0;
@@ -477,6 +478,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               style: theme.textTheme.titleLarge,
             ),
             Text('${_answers.length} answers saved'),
+            if (_savingItem != null) const Text('Saving answer…'),
             LinearProgressIndicator(value: _answers.length / items.length),
             if (item['contentQuality'] == 'provisional')
               const Text('Source answer pending verification'),
@@ -489,22 +491,29 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               Card(
                 child: ListTile(
                   leading: Icon(
-                    _answers[item['id']] == option['id']
+                    (_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id']
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
                   ),
                   title: Text('${option['label']}'),
-                  selected: _answers[item['id']] == option['id'],
+                  selected: (_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id'],
                   onTap: _busy
                       ? null
                       : () => _run(() async {
-                          await _repository.save(
-                            attempt['id'] as String,
-                            item['id'] as String,
-                            option['id'] as String,
-                          );
-                          _answers[item['id'] as String] =
-                              option['id'] as String;
+                          _savingItem = item['id'] as String;
+                          _savingOption = option['id'] as String;
+                          if (mounted) setState(() {});
+                          try {
+                            await _repository.save(
+                              attempt['id'] as String,
+                              item['id'] as String,
+                              option['id'] as String,
+                            );
+                            _answers[item['id'] as String] = option['id'] as String;
+                          } finally {
+                            _savingItem = null;
+                            _savingOption = null;
+                          }
                         }),
                 ),
               ),

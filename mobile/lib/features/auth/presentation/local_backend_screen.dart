@@ -38,6 +38,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   final _name = TextEditingController();
   final _token = TextEditingController();
   bool _restoringSession = LocalBackendSession.production;
+  bool _restoreFailed = false;
   bool _busy = false;
   bool _verifying = false;
   bool _hidePassword = true;
@@ -267,15 +268,27 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     if (LocalBackendSession.production) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        await _run(() async {
-          if (await session.restore()) {
-            if (!mounted) return;
-            setState(() => _restoringSession = false);
-            await _load(useSessionUser: true);
-          }
-        });
-        if (mounted) setState(() => _restoringSession = false);
+        await _restoreSession();
       });
+    }
+  }
+
+  Future<void> _restoreSession() async {
+    if (!mounted || _busy) return;
+    setState(() { _restoringSession = true; _restoreFailed = false; });
+    try {
+      if (await session.restore()) {
+        if (!mounted) return;
+        setState(() => _restoringSession = false);
+        await _run(() => _load(useSessionUser: true));
+      }
+    } catch (error) {
+      if (mounted) setState(() {
+        _restoreFailed = true;
+        _message = LocalBackendSession.safeError(error);
+      });
+    } finally {
+      if (mounted) setState(() => _restoringSession = false);
     }
   }
 
@@ -1158,6 +1171,16 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           child: CircularProgressIndicator(semanticsLabel: 'Restoring session'),
         ),
       );
+    }
+    if (_restoreFailed) {
+      return Scaffold(body: SafeArea(child: Center(child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_message ?? 'Unable to restore session.'),
+          FilledButton(onPressed: _restoreSession, child: const Text('Retry connection')),
+          TextButton(onPressed: () => setState(() => _restoreFailed = false), child: const Text('Return to sign in')),
+        ]),
+      ))));
     }
     final user = session.user;
     if (user != null && _selected != null) return _dashboard(context);

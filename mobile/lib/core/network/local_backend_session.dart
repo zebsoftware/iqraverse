@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -30,10 +31,34 @@ class LocalBackendSession {
     final account = user?['id'];
     final cached = _catalogCache[key];
     if (cached != null && DateTime.now().difference(cached.$1) < const Duration(minutes: 5)) return cached.$2;
+    final diskKey = '$_key.catalog';
+    if (key.startsWith('subjects:') && account != null) {
+      try {
+        final raw = await _storage.read(key: diskKey);
+        final saved = raw == null ? null : jsonDecode(raw);
+        if (saved is Map && saved['account'] == account && saved['key'] == key &&
+            saved['savedAt'] is String && saved['rows'] is List) {
+          final age = DateTime.now().difference(DateTime.parse(saved['savedAt'] as String));
+          if (!age.isNegative && age < const Duration(minutes: 5) && user?['id'] == account) {
+            final rows = (saved['rows'] as List).map((row) => Map<String,dynamic>.from(row as Map)).toList();
+            _catalogCache[key] = (DateTime.parse(saved['savedAt'] as String), rows);
+            return rows;
+          }
+        }
+      } catch (_) { /* Fall back to the network. */ }
+    }
     final value = await load();
     if (user?['id'] == account && account != null) {
       if (_catalogCache.length >= 8) _catalogCache.remove(_catalogCache.keys.first);
       _catalogCache[key] = (DateTime.now(), value);
+      if (key.startsWith('subjects:')) {
+        try {
+          final encoded = jsonEncode({'account': account, 'key': key, 'savedAt': DateTime.now().toIso8601String(), 'rows': value});
+          if (encoded.length <= 250000) {
+            await _storage.write(key: diskKey, value: encoded);
+          }
+        } catch (_) { /* Memory cache still works. */ }
+      }
     }
     return value;
   }
@@ -170,6 +195,7 @@ class LocalBackendSession {
     _expires = null;
     client.options.headers.remove('Authorization');
     await _storage.delete(key: _key);
+    await _storage.delete(key: '$_key.catalog');
   }
 
   static String safeError(Object error) {

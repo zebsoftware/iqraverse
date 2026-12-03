@@ -56,11 +56,11 @@ class _TopicLearningScreenState extends ConsumerState<TopicLearningScreen> {
             padding: const EdgeInsets.all(20),
             itemCount: lessons.isEmpty ? 2 : lessons.length + 1,
             itemBuilder: (context, index) {
-              if (index == 0) return Padding(padding: const EdgeInsets.only(bottom: 20), child: Column(
+              if (index == 0) { return Padding(padding: const EdgeInsets.only(bottom: 20), child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.title, style: theme.textTheme.headlineMedium),
                   const SizedBox(height: 8), Text('${lessons.length} published lessons'),
-                ]));
+                ])); }
               if (lessons.isEmpty) return const Card(child: ListTile(title: Text('Study material not published yet')));
               final lesson = lessons[index - 1];
               return Card(child: ListTile(
@@ -91,6 +91,7 @@ class _LessonReader extends ConsumerStatefulWidget {
 class _LessonReaderState extends ConsumerState<_LessonReader> {
   CancelToken _request = CancelToken();
   late Future<Map<String, dynamic>> _detail;
+  List<String> _paragraphs = const [];
   @override
   void initState() { super.initState(); _detail = _load(); }
   Future<Map<String, dynamic>> _load() async {
@@ -98,7 +99,9 @@ class _LessonReaderState extends ConsumerState<_LessonReader> {
     await widget.session.ensureAccess();
     final response = await widget.session.client.get<Map<String, dynamic>>(
       'learning/lessons/${Uri.encodeComponent(widget.id)}', cancelToken: request);
-    return response.data ?? (throw const FormatException('Missing lesson detail'));
+    final data = response.data ?? (throw const FormatException('Missing lesson detail'));
+    _paragraphs = '${data['bodyText'] ?? ''}'.split(RegExp(r'\n\s*\n'));
+    return data;
   }
   void _retry() {
     _request.cancel(); _request = CancelToken();
@@ -115,14 +118,14 @@ class _LessonReaderState extends ConsumerState<_LessonReader> {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return Center(child: TextButton(onPressed: _retry, child: const Text('Unable to load lesson · Retry')));
         final lesson = snapshot.data!;
-        final paragraphs = '${lesson['bodyText'] ?? ''}'.split(RegExp(r'\n\s*\n'));
+        final paragraphs = _paragraphs;
         return ListView.builder(padding: const EdgeInsets.all(20), itemCount: paragraphs.length + 2,
           itemBuilder: (context, index) {
-            if (index == 0) return Padding(padding: const EdgeInsets.only(bottom: 24), child: Column(
+            if (index == 0) { return Padding(padding: const EdgeInsets.only(bottom: 24), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${lesson['title'] ?? widget.title}', style: theme.textTheme.headlineMedium),
                 const SizedBox(height: 12), Text('${lesson['summary'] ?? ''}', style: style),
-              ]));
+              ])); }
             if (index == paragraphs.length + 1) return Text('Source: ${lesson['sourceTitle'] ?? 'Not specified'}', style: theme.textTheme.bodySmall);
             return Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(paragraphs[index-1], style: style?.copyWith(height: 1.65)));
           });
