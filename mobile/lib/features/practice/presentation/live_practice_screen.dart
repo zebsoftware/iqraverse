@@ -2,13 +2,19 @@ import '../../../core/widgets/exam_result_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/local_backend_session.dart';
-import '../../curriculum/data/catalog_repository.dart';
 import '../data/live_practice_repository.dart';
 
 class LivePracticeScreen extends StatefulWidget {
-  const LivePracticeScreen({super.key, required this.session, required this.variant, this.embedded = false});
+  const LivePracticeScreen({
+    super.key,
+    required this.session,
+    required this.variant,
+    required this.subjects,
+    this.embedded = false,
+  });
   final LocalBackendSession session;
   final Map<String, dynamic> variant;
+  final List<Map<String, dynamic>> subjects;
   final bool embedded;
 
   @override
@@ -21,7 +27,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
   String? _subjectId;
   String? _topicId;
   List<Map> get _visibleTopics => _subjects.where((s) => s['id'] == _subjectId).expand((s) => (s['topics'] as List? ?? []).whereType<Map>()).toList();
-  List<Map<String, dynamic>> _subjects = [];
+  List<Map<String, dynamic>> get _subjects => widget.subjects;
   Map<String, dynamic>? _attempt;
   Map<String, dynamic>? _result;
   final _answers = <String, String>{};
@@ -33,19 +39,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
   String? _key;
 
   String get _variant => widget.variant['id'] as String;
-  String get _syllabus => widget.variant['activeSyllabusId'] as String;
   bool get _nsct => widget.variant['examCode'] == 'NSCT';
-
-  @override
-  void initState() {
-    super.initState();
-    _run(() async {
-      await widget.session.ensureAccess();
-      _subjects = await CatalogRepository(widget.session.client).subjects(
-        _variant, syllabusVersionId: _syllabus,
-      );
-    });
-  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;

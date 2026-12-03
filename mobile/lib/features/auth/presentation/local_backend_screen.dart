@@ -32,6 +32,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   final _token = TextEditingController();
+  bool _restoringSession = LocalBackendSession.production;
   bool _busy = false;
   bool _verifying = false;
   bool _hidePassword = true;
@@ -118,12 +119,12 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   void initState() {
     super.initState();
     if (LocalBackendSession.production) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _run(() async {
-            if (await session.restore()) await _load();
-          });
-        }
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _run(() async {
+          if (await session.restore()) await _load();
+        });
+        if (mounted) setState(() => _restoringSession = false);
       });
     }
   }
@@ -148,8 +149,15 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
 
   Future<void> _load() async {
     await session.ensureAccess();
-    final account = await session.client.get<Map<String, dynamic>>('me');
-    final caps = LocalBackendSession.production ? (await session.client.get<Map<String, dynamic>>('capabilities')).data ?? <String, dynamic>{} : <String, dynamic>{};
+    final responses = await Future.wait([
+      session.client.get<Map<String, dynamic>>('me'),
+      if (LocalBackendSession.production)
+        session.client.get<Map<String, dynamic>>('capabilities'),
+    ]);
+    final account = responses.first;
+    final caps = LocalBackendSession.production
+        ? responses.last.data ?? <String, dynamic>{}
+        : <String, dynamic>{};
     final variants = LocalBackendSession.staging || (LocalBackendSession.production && caps['catalog'] != true) ? <Map<String, dynamic>>[] : await CatalogRepository(session.client).variants();
     if (!mounted) return;
     setState(() {
@@ -281,7 +289,17 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
         Row(children: [Expanded(child: Text('Needs attention', style: theme.textTheme.titleLarge)), const Text('Practice only')]),
         const SizedBox(height: 12),
         FutureBuilder<Map<String, dynamic>>(future: _homeProgress, builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Text('Loading your progress…');
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  semanticsLabel: 'Loading your progress',
+                ),
+              ),
+            );
+          }
           if (snapshot.hasError) return TextButton(onPressed: () => setState(_refreshProgress), child: const Text('Retry progress'));
           final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>()
             .where((r) => r['status'] == 'weak' && r['accuracy'] is num && topics.containsKey(r['topicId'])).toList()
@@ -350,7 +368,13 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       appBar: _tab == 0 ? null : AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
         TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
       ]))),
-      body: SafeArea(child: _tab == 3 && !_preview ? LiveCoursesScreen(key: ValueKey(variant['id']), session: session, subjects: _subjects, learningEnabled: _available('learning')) : _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(key: ValueKey(variant['id']), session: session, variant: variant, embedded: true) : ListView(padding: const EdgeInsets.all(20), children: [
+      body: SafeArea(child: _tab == 3 && !_preview ? LiveCoursesScreen(key: ValueKey(variant['id']), session: session, subjects: _subjects, learningEnabled: _available('learning')) : _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(
+        key: ValueKey(variant['id']),
+        session: session,
+        variant: variant,
+        subjects: _subjects,
+        embedded: true,
+      ) : ListView(padding: const EdgeInsets.all(20), children: [
         if (!LocalBackendSession.production) const Text('Local development · server data'),
         if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
         if (_message != null) Text(_message!),
@@ -615,6 +639,13 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_restoringSession) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Restoring session'),
+        ),
+      );
+    }
     final user = session.user;
     if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
     if (LocalBackendSession.hosted && user == null) return _studentAuth(context);
@@ -738,7 +769,13 @@ class _CourseProgressScreenState extends State<_CourseProgressScreen> {
         if (snapshot.hasError) {
           return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('Unable to load progress.'),
-            TextButton(onPressed: () => setState(() => _data = _load()), child: const Text('Retry')),
+            TextButton(
+              onPressed: () {
+                final request = _load();
+                setState(() { _data = request; });
+              },
+              child: const Text('Retry'),
+            ),
           ]));
         }
         final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>().toList();

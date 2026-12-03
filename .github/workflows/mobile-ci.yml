@@ -39,11 +39,23 @@ jobs:
         continue-on-error: true
       - run: flutter analyze
       - run: flutter test
-      - name: Build production-connected Android APK
-        run: flutter build apk --debug --dart-define=IQRA_PRODUCTION_BACKEND=true
+      - name: Build production-connected Android release APKs
+        run: flutter build apk --release --split-per-abi --dart-define=IQRA_PRODUCTION_BACKEND=true
       - uses: actions/upload-artifact@v4
         with:
-          name: iqraverse-production-apk
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          name: iqraverse-production-apk-arm64-v8a
+          path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqraverse-production-apk-armeabi-v7a
+          path: mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqraverse-production-apk-x86-64
+          path: mobile/build/app/outputs/flutter-apk/app-x86_64-release.apk
           if-no-files-found: error
           retention-days: 30

@@ -94,8 +94,9 @@ class LocalBackendSession {
 
   Future<bool> restore() async {
     _check();
-    if (await _storage.read(key: _key) == null) return false;
-    await _rotate();
+    final token = await _storage.read(key: _key);
+    if (token == null) return false;
+    await _rotate(storedToken: token);
     return true;
   }
 
@@ -119,9 +120,9 @@ class LocalBackendSession {
     }
   }
 
-  Future<void> _rotate() async {
+  Future<void> _rotate({String? storedToken}) async {
     try {
-      final token = await _storage.read(key: _key);
+      final token = storedToken ?? await _storage.read(key: _key);
       if (token == null) throw StateError('Sign in again.');
       final response = await client.post<Map<String, dynamic>>(
         'auth/refresh', options: _native, data: {'refreshToken': token},

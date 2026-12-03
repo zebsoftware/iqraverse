@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/network/local_backend_session.dart';
 
@@ -13,35 +14,55 @@ class TopicLearningScreen extends StatefulWidget {
 }
 
 class _TopicLearningScreenState extends State<TopicLearningScreen> {
+  static const _detailBatchSize = 4;
+  CancelToken _request = CancelToken();
   late Future<List<Map<String, dynamic>>> _lessons;
 
   @override
   void initState() {
     super.initState();
-    _lessons = _load();
+    _lessons = _load(_request);
   }
 
-  Future<List<Map<String, dynamic>>> _load() async {
+  Future<List<Map<String, dynamic>>> _load(CancelToken request) async {
     await widget.session.ensureAccess();
     final response = await widget.session.client.get<List<dynamic>>(
       'learning/topics/${Uri.encodeComponent(widget.topicId)}/lessons',
+      cancelToken: request,
     );
     final rows = response.data;
     if (rows == null) throw const FormatException('Missing lesson list');
     final details = <Map<String, dynamic>>[];
-    for (final row in rows) {
-      final id = (row as Map)['id'] as String;
+    for (var offset = 0; offset < rows.length; offset += _detailBatchSize) {
+      if (request.isCancelled) throw request.cancelError!;
       await widget.session.ensureAccess();
-      final detail = await widget.session.client.get<Map<String, dynamic>>(
-        'learning/lessons/${Uri.encodeComponent(id)}',
+      final batch = await Future.wait(
+        rows.skip(offset).take(_detailBatchSize).map((row) async {
+          final id = (row as Map)['id'] as String;
+          final detail = await widget.session.client.get<Map<String, dynamic>>(
+            'learning/lessons/${Uri.encodeComponent(id)}',
+            cancelToken: request,
+          );
+          return detail.data ?? (throw const FormatException('Missing lesson detail'));
+        }),
       );
-      if (detail.data == null) throw const FormatException('Missing lesson detail');
-      details.add(detail.data!);
+      details.addAll(batch);
     }
     return details;
   }
 
-  void _retry() => setState(() => _lessons = _load());
+  void _retry() {
+    _request.cancel();
+    _request = CancelToken();
+    final lessons = _load(_request);
+    setState(() { _lessons = lessons; });
+  }
+
+  @override
+  void dispose() {
+    _request.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

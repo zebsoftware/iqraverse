@@ -68,7 +68,16 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 16),
                     const Text('Railway cloud backend · Health check available. Student registration and login are not released yet.'),
                     OutlinedButton(onPressed: _checking ? null : _checkHostedHealth, child: const Text('Check hosted backend')),
-                    if (_checking) const LinearProgressIndicator(),
+                    if (_checking)
+                      const Center(
+                        child: SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Checking hosted backend',
+                          ),
+                        ),
+                      ),
                     if (_healthMessage != null) Text(_healthMessage!),
                     const SizedBox(height: 24),
                     if (register) ...[
