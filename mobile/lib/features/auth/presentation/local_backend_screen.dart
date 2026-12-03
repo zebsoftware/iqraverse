@@ -1,12 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/theme/theme_provider.dart';
+
+import '../../../core/widgets/study_panel.dart';
+import '../../profile/presentation/student_settings.dart';
+
 import 'package:dio/dio.dart';
+
 import '../../exams/domain/exam.dart';
 import '../../practice/presentation/practice_screen.dart';
 import '../../mock_tests/presentation/mock_preview_screen.dart';
 import '../../courses/presentation/study_screen.dart';
 import '../../analytics/presentation/analytics_screen.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/local_backend_session.dart';
@@ -39,64 +44,196 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   bool _recovering = false;
   Map<String, dynamic> _capabilities = {};
   DateTime? _resendAt;
-  bool _available(String key) => !LocalBackendSession.production || _capabilities[key] == true;
+  bool _available(String key) =>
+      !LocalBackendSession.production || _capabilities[key] == true;
   late bool _register = widget.register;
   int _tab = 0;
   Exam _activeExam = Exam.nsct;
   bool get _preview => _activeExam != Exam.nsct;
   DateTime? _lastBack;
-  Future<Map<String, dynamic>>? _homeProgress;
+  static const _progressLifetime = Duration(minutes: 2);
+  List<Map> _weakTopics = const [];
+  List<String> _practiceTopics = const [];
+  DateTime? _progressLoadedAt;
+  bool _progressLoading = false;
+  bool _progressFailed = false;
+  int _progressVersion = 0;
   String? _lastTopicId;
   String? _lastTopicTitle;
-  void _refreshProgress() {
+
+  void _resetProgress() {
+    _progressVersion++;
+    _progressLoading = false;
+    _progressFailed = false;
+    _progressLoadedAt = null;
+    _weakTopics = const [];
+  }
+
+  Future<void> _refreshProgress() async {
     final variant = _selected;
-    if (variant != null && !_preview && _available('practice')) {
-      _homeProgress = LivePracticeRepository(session).progress(variant['id'] as String, variant['activeSyllabusId'] as String);
-    } else {
-      _homeProgress = null;
+    final loadedAt = _progressLoadedAt;
+    if (variant == null ||
+        _preview ||
+        !_available('practice') ||
+        _progressLoading ||
+        (loadedAt != null &&
+            DateTime.now().difference(loadedAt) < _progressLifetime)) {
+      return;
+    }
+    final version = _progressVersion;
+    setState(() {
+      _progressLoading = true;
+      _progressFailed = false;
+    });
+    try {
+      final data = await LivePracticeRepository(session).progress(
+        variant['id'] as String,
+        variant['activeSyllabusId'] as String,
+      );
+      if (!mounted || version != _progressVersion) return;
+      final topics =
+          (data['topics'] as List? ?? [])
+              .whereType<Map>()
+              .where(
+                (row) =>
+                    row['status'] == 'weak' &&
+                    row['accuracy'] is num &&
+                    row['topicId'] is String,
+              )
+              .toList()
+            ..sort(
+              (a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num),
+            );
+      setState(() {
+        _weakTopics = topics.take(3).toList();
+        _progressLoadedAt = DateTime.now();
+      });
+    } catch (_) {
+      if (mounted && version == _progressVersion) {
+        setState(() => _progressFailed = true);
+      }
+    } finally {
+      if (mounted && version == _progressVersion) {
+        setState(() => _progressLoading = false);
+      }
     }
   }
+
+  void _invalidateProgress() {
+    _progressVersion++;
+    _progressLoading = false;
+    _progressLoadedAt = null;
+  }
+
+  void _openPractice(Iterable<String> topics) {
+    final validTopics = {
+      for (final subject in _subjects)
+        for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
+          if (topic['id'] is String) topic['id'] as String,
+    };
+    final selected = topics.where(validTopics.contains).toList();
+    setState(() {
+      _practiceTopics = selected;
+      _tab = 2;
+      _lastBack = null;
+    });
+  }
+
   void _openTab(int index) {
     if (index == _tab) return;
-    setState(() { _tab = index; _lastBack = null; if (index == 0) _refreshProgress(); });
+    setState(() {
+      _tab = index;
+      _lastBack = null;
+      _practiceTopics = const [];
+    });
+    if (index == 0) _refreshProgress();
   }
+
   void _back() {
     if (_tab != 0) {
-      setState(() { _tab = 0; _lastBack = null; _refreshProgress(); });
+      _openTab(0);
       return;
     }
     final now = DateTime.now();
-    if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
+    if (_lastBack != null &&
+        now.difference(_lastBack!) < const Duration(seconds: 2)) {
       SystemNavigator.pop();
       return;
     }
     _lastBack = now;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Press back again to exit')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Press back again to exit')));
   }
+
   Future<void> _openLessons(String topicId, String title) async {
     if (!mounted) return;
-    setState(() { _lastTopicId = topicId; _lastTopicTitle = title; });
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => TopicLearningScreen(session: session, topicId: topicId, title: title),
-    ));
+    setState(() {
+      _lastTopicId = topicId;
+      _lastTopicTitle = title;
+    });
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TopicLearningScreen(
+          session: session,
+          topicId: topicId,
+          title: title,
+        ),
+      ),
+    );
   }
 
   void _study() {
     if (_preview) {
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text('${_activeExam.label} · Preview')), body: StudyScreen(exam: _activeExam))));
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text('${_activeExam.label} · Preview')),
+            body: StudyScreen(exam: _activeExam),
+          ),
+        ),
+      );
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-      appBar: AppBar(title: const Text('Study syllabus')),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-        for (final subject in _subjects) Card(child: ExpansionTile(title: Text('${subject['name']}'),
-          children: [for (final topic in (subject['topics'] as List? ?? []))
-            ListTile(title: Text('${topic['name']}'), subtitle: Text('${topic['chapterName']}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: LocalBackendSession.production && _available('learning') && topic['id'] is String ? () => _openLessons(topic['id'] as String, '${topic['name']}') : null)])),
-      ])),
-    )));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Study syllabus')),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                for (final subject in _subjects)
+                  Card(
+                    child: ExpansionTile(
+                      title: Text('${subject['name']}'),
+                      children: [
+                        for (final topic in (subject['topics'] as List? ?? []))
+                          ListTile(
+                            title: Text('${topic['name']}'),
+                            subtitle: Text('${topic['chapterName']}'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap:
+                                LocalBackendSession.production &&
+                                    _available('learning') &&
+                                    topic['id'] is String
+                                ? () => _openLessons(
+                                    topic['id'] as String,
+                                    '${topic['name']}',
+                                  )
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
+
   Map<String, dynamic>? _selected;
   List<Map<String, dynamic>> _subjects = [];
   bool _catalogLoaded = false;
@@ -105,11 +242,16 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy || !mounted) return;
-    setState(() { _busy = true; _message = null; });
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
     try {
       await action();
     } catch (error) {
-      if (mounted) setState(() => _message = LocalBackendSession.safeError(error));
+      if (mounted) {
+        setState(() => _message = LocalBackendSession.safeError(error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -122,7 +264,11 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         await _run(() async {
-          if (await session.restore()) await _load();
+          if (await session.restore()) {
+            if (!mounted) return;
+            setState(() => _restoringSession = false);
+            await _load(useSessionUser: true);
+          }
         });
         if (mounted) setState(() => _restoringSession = false);
       });
@@ -131,12 +277,24 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
 
   Future<void> _progress() async {
     if (_preview) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnalyticsScreen(exam: _activeExam)));
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AnalyticsScreen(exam: _activeExam),
+        ),
+      );
       return;
     }
     final v = _selected;
     if (v == null) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CourseProgressScreen(session: session, variant: v, subjects: _subjects)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _CourseProgressScreen(
+          session: session,
+          variant: v,
+          subjects: _subjects,
+        ),
+      ),
+    );
   }
 
   Future<void> _health() async {
@@ -147,175 +305,309 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     if (mounted) setState(() => _message = 'Backend reachable · health OK');
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool useSessionUser = false}) async {
     await session.ensureAccess();
+    final accountFromSession = useSessionUser ? session.user : null;
     final responses = await Future.wait([
-      session.client.get<Map<String, dynamic>>('me'),
+      if (accountFromSession == null)
+        session.client.get<Map<String, dynamic>>('me'),
       if (LocalBackendSession.production)
         session.client.get<Map<String, dynamic>>('capabilities'),
     ]);
-    final account = responses.first;
+    final account = accountFromSession ?? responses.first.data;
     final caps = LocalBackendSession.production
         ? responses.last.data ?? <String, dynamic>{}
         : <String, dynamic>{};
-    final variants = LocalBackendSession.staging || (LocalBackendSession.production && caps['catalog'] != true) ? <Map<String, dynamic>>[] : await CatalogRepository(session.client).variants();
+    final variants =
+        LocalBackendSession.staging ||
+            (LocalBackendSession.production && caps['catalog'] != true)
+        ? <Map<String, dynamic>>[]
+        : await CatalogRepository(session.client).variants();
     if (!mounted) return;
     setState(() {
-      session.user = account.data ?? session.user;
+      session.user = account ?? session.user;
       _capabilities = caps;
       _variants = variants;
       _selected = null;
       _subjects = [];
       _catalogLoaded = false;
-      _homeProgress = null; _lastTopicId = null; _lastTopicTitle = null;
+      _resetProgress();
+      _lastTopicId = null;
+      _lastTopicTitle = null;
     });
-    if (LocalBackendSession.production && variants.length == 1) await _choose(variants.single);
+    if (LocalBackendSession.production && variants.length == 1) {
+      await _choose(variants.single);
+    }
   }
 
   Future<void> _choose(Map<String, dynamic> variant) async {
+    if (!mounted) return;
+    setState(() {
+      _selected = variant;
+      _subjects = [];
+      _catalogLoaded = false;
+      _tab = 0;
+      _lastBack = null;
+      _practiceTopics = const [];
+      _resetProgress();
+    });
     await session.ensureAccess();
+    _refreshProgress();
     final subjects = await CatalogRepository(session.client).subjects(
-      variant['id'] as String, syllabusVersionId: variant['activeSyllabusId'] as String,
+      variant['id'] as String,
+      syllabusVersionId: variant['activeSyllabusId'] as String,
     );
     if (!mounted) return;
     setState(() {
-      _selected = variant; _subjects = subjects; _catalogLoaded = true; _tab = 0; _lastBack = null;
-      _refreshProgress();
+      _subjects = subjects;
+      _catalogLoaded = true;
     });
   }
 
-  Widget _examPicker() => DropdownButton<Exam>(
-    value: _activeExam, isExpanded: true, underline: const SizedBox.shrink(),
-    onChanged: _busy ? null : (exam) {
-      if (exam != null) setState(() { _activeExam = exam; _refreshProgress(); });
-    },
-    items: [for (final exam in Exam.values) DropdownMenuItem(value: exam, child: Text(exam.label))],
+  Future<void> _switchExam() async {
+    final next = await showModalBottomSheet<Exam>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                'Switch examination',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            for (final exam in Exam.values)
+              ListTile(
+                title: Text(exam.label),
+                subtitle: exam == Exam.nsct
+                    ? null
+                    : const Text('Sample preview'),
+                selected: exam == _activeExam,
+                trailing: exam == _activeExam ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, exam),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || next == null || next == _activeExam) return;
+    setState(() {
+      _activeExam = next;
+      _practiceTopics = const [];
+    });
+    if (!_preview) _refreshProgress();
+  }
+
+  Future<void> _signOut() => _run(() async {
+    try {
+      await session.logout();
+    } finally {
+      _variants = [];
+      _selected = null;
+      _subjects = [];
+      _capabilities = {};
+      _catalogLoaded = false;
+      _activeExam = Exam.nsct;
+      _tab = 0;
+      _resetProgress();
+      _lastTopicId = null;
+      _lastTopicTitle = null;
+      _practiceTopics = const [];
+    }
+  });
+
+  Widget _settings() => StudentSettings(
+    name: '${session.user?['displayName'] ?? 'Student'}',
+    email: '${session.user?['email'] ?? ''}',
+    exam: _selected == null ? null : _activeExam.label,
+    onSwitchExam: _busy || _selected == null ? null : _switchExam,
+    onEditProfile: _busy || !LocalBackendSession.production
+        ? null
+        : _editProfile,
+    onRequestReset: _busy || !LocalBackendSession.production
+        ? null
+        : () => _run(() async {
+            final email = session.user?['email'];
+            if (email is! String || email.isEmpty) return;
+            await session.requestPasswordReset(email);
+            if (mounted) {
+              setState(
+                () => _message = 'If eligible, a reset email will be sent.',
+              );
+            }
+          }),
+    onSignOut: _busy ? null : _signOut,
   );
 
-  Widget _appearance() {
-    final mode = ref.watch(themeModeProvider);
-    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
-        const Text('Choose your app theme'),
-        const SizedBox(height: 12),
-        Wrap(spacing: 12, children: [
-          for (final choice in [ThemeMode.light, ThemeMode.dark])
-            ChoiceChip(avatar: Icon(choice == ThemeMode.light ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-              label: Text(choice == ThemeMode.light ? 'Light' : 'Dark'), selected: mode == choice,
-              onSelected: (_) => ref.read(themeModeProvider.notifier).select(choice)),
-        ]),
-      ],
-    )));
-  }
-
-  Widget _homePanel(BuildContext context, Widget child, {bool accent = false}) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16), padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: accent ? colors.secondary : colors.outline)),
-      child: child,
-    );
-  }
+  Map<String, String> get _topicNames => <String, String>{
+    for (final subject in _subjects)
+      for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
+        if (topic['id'] is String) topic['id'] as String: '${topic['name']}',
+  };
 
   Widget _home(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    final topics = <String, String>{
-      for (final subject in _subjects)
-        for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
-          if (topic['id'] is String) topic['id'] as String: '${topic['name']}',
-    };
-    final canPractice = _preview || _available('practice');
-    final canResume = !_preview && _lastTopicId != null && _lastTopicTitle != null && _available('learning');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('IqraVerse · $greeting', style: theme.textTheme.titleSmall?.copyWith(color: colors.primary)),
-          Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineMedium),
-        ])),
-        const SizedBox(width: 12),
-        Container(width: 102, padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: colors.secondary)),
-          child: _examPicker()),
-      ]),
-      const SizedBox(height: 24),
-      if (_preview) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Sample preview · not server graded')),
-      _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('CONTINUE LEARNING', style: theme.textTheme.labelLarge?.copyWith(color: colors.onSurfaceVariant)),
-        const SizedBox(height: 12),
-        Text(canResume ? _lastTopicTitle! : 'Explore your syllabus', style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 4),
-        Text(canResume ? 'Last opened topic · this session' : _preview ? 'Sample study material' : '${_subjects.length} subjects · ${topics.length} topics'),
-        const SizedBox(height: 16),
-        Align(alignment: Alignment.centerRight, child: FilledButton(
-          onPressed: canResume ? () => _openLessons(_lastTopicId!, _lastTopicTitle!) : _study,
-          child: Text(canResume ? 'Resume' : 'Start learning'))),
-      ])),
-      FutureBuilder<Map<String, dynamic>>(future: _homeProgress, builder: (context, snapshot) {
-        final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>()
-          .where((r) => r['status'] == 'weak' && r['accuracy'] is num && topics.containsKey(r['topicId'])).toList()
-          ..sort((a,b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
-        final weakest = rows.isEmpty ? null : rows.first;
-        return _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('RECOMMENDED NEXT', style: theme.textTheme.labelLarge?.copyWith(color: colors.secondary)),
-          const SizedBox(height: 8),
-          Text(weakest == null ? 'Build a focused quiz' : 'Revise ${topics[weakest['topicId']]}', style: theme.textTheme.titleLarge),
-          Text(weakest == null ? 'Practice to discover your weak topics.' : 'Your lowest assessed practice accuracy'),
-          TextButton(onPressed: canPractice ? () => _openTab(2) : null, child: const Text('Open practice')),
-        ]), accent: true);
-      }),
-      LayoutBuilder(builder: (context, constraints) {
-        final actions = <(String,String,Color,VoidCallback?)>[
-          ('Syllabus', _preview ? 'Sample topics' : '${topics.length} topics', colors.secondary, _study),
-          ('Build quiz', 'Your topics', colors.primary, canPractice ? () => _openTab(2) : null),
-          ('Mock exam', _preview ? 'Sample test' : '100 Qs · 120 min', const Color(0xFF15966E), () => _openTab(1)),
-        ];
-        final width = (constraints.maxWidth - 16) / 3;
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final action in actions) SizedBox(width: width < 95 ? constraints.maxWidth : width,
-            child: InkWell(onTap: action.$4, borderRadius: BorderRadius.circular(18),
-              child: _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.circle, size: 10, color: action.$3), const SizedBox(height: 8),
-                Text(action.$1, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4), Text(action.$2, style: theme.textTheme.bodySmall),
-              ])))),
-        ]);
-      }),
-      _homePanel(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Expanded(child: Text('Needs attention', style: theme.textTheme.titleLarge)), const Text('Practice only')]),
-        const SizedBox(height: 12),
-        FutureBuilder<Map<String, dynamic>>(future: _homeProgress, builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  semanticsLabel: 'Loading your progress',
-                ),
+    final name = '${session.user?['displayName'] ?? 'Student'}';
+    final canStudy = !_busy && (_preview || _catalogLoaded);
+    final canPractice =
+        !_busy && (_preview || (_catalogLoaded && _available('practice')));
+    final canResume =
+        !_preview &&
+        _lastTopicId != null &&
+        _lastTopicTitle != null &&
+        _available('learning');
+    final topics = _topicNames;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text('IqraVerse', style: theme.textTheme.titleLarge),
+            Chip(
+              avatar: Icon(
+                Icons.assignment_outlined,
+                size: 17,
+                color: colors.secondary,
               ),
-            );
-          }
-          if (snapshot.hasError) return TextButton(onPressed: () => setState(_refreshProgress), child: const Text('Retry progress'));
-          final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>()
-            .where((r) => r['status'] == 'weak' && r['accuracy'] is num && topics.containsKey(r['topicId'])).toList()
-            ..sort((a,b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
-          if (rows.isEmpty) return const Text('No assessed weak topics yet. Complete practice to see recommendations.');
-          return Column(children: [
-            for (final row in rows.take(3)) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(children: [
-              Row(children: [Expanded(child: Text(topics[row['topicId']]!)), Text('${row['accuracy']}%', style: TextStyle(color: colors.error, fontWeight: FontWeight.bold))]),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: ((row['accuracy'] as num)/100).clamp(0.0,1.0).toDouble(), color: colors.error, borderRadius: BorderRadius.circular(8)),
-            ])),
-          ]);
-        }),
-        TextButton(onPressed: canPractice ? _progress : null, child: const Text('View progress')),
-      ])),
-    ]);
+              label: Text(_activeExam.label),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text('Hi, $name', style: theme.textTheme.headlineMedium),
+        if (_preview) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Sample preview',
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+        ],
+        const SizedBox(height: 20),
+        StudyPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.menu_book_outlined, color: colors.primary),
+              const SizedBox(height: 10),
+              Text('Continue learning', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                canResume
+                    ? _lastTopicTitle!
+                    : _preview
+                    ? 'Browse sample topics'
+                    : 'Explore your syllabus',
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              if (!_preview && !_catalogLoaded)
+                _busy
+                    ? const Text('Loading syllabus…')
+                    : OutlinedButton(
+                        onPressed: () => _run(() => _choose(_selected!)),
+                        child: const Text('Retry syllabus'),
+                      )
+              else
+                FilledButton(
+                  onPressed: !canStudy
+                      ? null
+                      : canResume
+                      ? () => _openLessons(_lastTopicId!, _lastTopicTitle!)
+                      : _study,
+                  child: Text(canResume ? 'Resume lesson' : 'Browse syllabus'),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: canPractice ? () => _openTab(2) : null,
+                icon: const Icon(Icons.quiz_outlined),
+                label: const Text('Build quiz'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: !_busy ? () => _openTab(1) : null,
+                icon: const Icon(Icons.timer_outlined),
+                label: const Text('Mock test'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        if (_preview || _available('practice'))
+          StudyPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.track_changes_outlined, color: colors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Needs attention',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_preview)
+                  const Text('See your sample practice progress.')
+                else if (_weakTopics.isNotEmpty)
+                  for (final row in _weakTopics)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${topics[row['topicId']] ?? row['topicName'] ?? 'Syllabus topic'}',
+                      ),
+                      subtitle: const Text('Practice accuracy'),
+                      trailing: Text(
+                        '${row['accuracy']}%',
+                        style: TextStyle(
+                          color: colors.error,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onTap: canPractice && topics.containsKey(row['topicId'])
+                          ? () => _openPractice([row['topicId'] as String])
+                          : null,
+                    )
+                else if (_progressFailed)
+                  TextButton(
+                    onPressed: _refreshProgress,
+                    child: const Text('Retry progress'),
+                  )
+                else if (_progressLoading)
+                  const Text('Checking your latest practice…')
+                else
+                  Text(
+                    _progressLoadedAt == null
+                        ? 'Complete a quiz to see which topics need more practice.'
+                        : 'No topics marked weak in your latest practice.',
+                  ),
+                if (canPractice)
+                  TextButton(
+                    onPressed: _progress,
+                    child: const Text('View progress'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _dashboard(BuildContext context) {
@@ -326,91 +618,227 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     if (_tab == 0) {
       children.add(_home(context));
     } else if (_tab == 1 && _preview) {
-      children.addAll([Text('$name mock preview', style: theme.textTheme.headlineMedium), const Text('Timed sample only. Not a server-graded full examination.'), const SizedBox(height: 20), FilledButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MockPreviewScreen(exam: _activeExam))), child: const Text('Start sample test'))]);
+      children.addAll([
+        Text('$name mock preview', style: theme.textTheme.headlineMedium),
+        const Text('Timed sample only. Not a server-graded full examination.'),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => MockPreviewScreen(exam: _activeExam),
+            ),
+          ),
+          child: const Text('Start sample test'),
+        ),
+      ]);
     } else if (_tab == 1) {
       children.addAll([
         Text('Full mock examination', style: theme.textTheme.headlineMedium),
         Text(name),
-        if (variant['examCode'] == 'NSCT') const Text('NSCT practice format: 100 MCQs · 120 minutes · 10 competency areas'),
+        if (variant['examCode'] == 'NSCT')
+          const Text(
+            'NSCT practice format: 100 MCQs · 120 minutes · 10 competency areas',
+          ),
         const SizedBox(height: 16),
         Text('Before you begin', style: theme.textTheme.titleLarge),
-        const ListTile(leading: Icon(Icons.timer_outlined), title: Text('Server-controlled countdown'), subtitle: Text('The deadline continues during interruptions.')),
-        const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Secure examination'), subtitle: Text('Three-second grace period; the third counted violation finalizes the attempt.')),
-        const ListTile(leading: Icon(Icons.save_outlined), title: Text('Answer saving'), subtitle: Text('Only server-confirmed answers are graded.')),
-        const ListTile(leading: Icon(Icons.insights_outlined), title: Text('Results'), subtitle: Text('Overall marks and subject-wise performance after finalization.')),
-        FilledButton(onPressed: _busy || !_available('mock') || variant['examCode'] != 'NSCT' ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMockScreen(session: session, variant: variant))), child: const Text('Open Test')),
-        if (!_available('mock')) const Text('Mock examinations are temporarily unavailable.'),
+        const ListTile(
+          leading: Icon(Icons.timer_outlined),
+          title: Text('Server-controlled countdown'),
+          subtitle: Text('The deadline continues during interruptions.'),
+        ),
+        const ListTile(
+          leading: Icon(Icons.shield_outlined),
+          title: Text('Secure examination'),
+          subtitle: Text(
+            'Three-second grace period; the third counted violation finalizes the attempt.',
+          ),
+        ),
+        const ListTile(
+          leading: Icon(Icons.save_outlined),
+          title: Text('Answer saving'),
+          subtitle: Text('Only server-confirmed answers are graded.'),
+        ),
+        const ListTile(
+          leading: Icon(Icons.insights_outlined),
+          title: Text('Results'),
+          subtitle: Text(
+            'Overall marks and subject-wise performance after finalization.',
+          ),
+        ),
+        FilledButton(
+          onPressed:
+              _busy || !_available('mock') || variant['examCode'] != 'NSCT'
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LiveMockScreen(
+                      session: session,
+                      variant: variant,
+                      topicNames: _topicNames,
+                      onPracticeTopics: _catalogLoaded && _available('practice')
+                          ? _openPractice
+                          : null,
+                    ),
+                  ),
+                ),
+          child: const Text('Open Test'),
+        ),
+        if (!_available('mock'))
+          const Text('Mock examinations are temporarily unavailable.'),
       ]);
     } else if (_tab == 2) {
-      children.addAll([Text('Custom practice', style: theme.textTheme.headlineMedium), const Text('Practice is temporarily unavailable.')]);
+      children.addAll([
+        Text('Custom practice', style: theme.textTheme.headlineMedium),
+        const Text('Practice is temporarily unavailable.'),
+      ]);
     } else if (_tab == 3 && _preview) {
-      children.addAll([Text('$name study preview', style: theme.textTheme.headlineMedium), const Text('Sample study material, not the live NSCT syllabus.'), FilledButton(onPressed: _study, child: const Text('Explore sample subjects'))]);
+      children.addAll([
+        Text('$name study preview', style: theme.textTheme.headlineMedium),
+        const Text('Sample study material, not the live NSCT syllabus.'),
+        FilledButton(
+          onPressed: _study,
+          child: const Text('Explore sample subjects'),
+        ),
+      ]);
     } else if (_tab == 3) {
       // The dedicated live courses screen owns this tab.
     } else {
-      children.addAll([
-        Text('${session.user?['displayName'] ?? 'Student'}', style: theme.textTheme.headlineSmall),
-        Text('${session.user?['email'] ?? ''}'),
-        const SizedBox(height: 16),
-        if (LocalBackendSession.production) FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
-        _appearance(),
-        Text('Examination preferences', style: theme.textTheme.titleLarge),
-        _examPicker(),
-        Text(_preview ? 'Sample preview' : 'Live examination'),
-        OutlinedButton(onPressed: _busy ? null : () => _run(() async {
-          try { await session.logout(); } finally {
-            _variants = []; _selected = null; _subjects = []; _catalogLoaded = false; _homeProgress = null; _lastTopicId = null; _lastTopicTitle = null;
-          }
-        }), child: const Text('Sign out')),
-      ]);
+      children.add(_settings());
     }
-    return PopScope(canPop: false, onPopInvokedWithResult: (didPop, result) { if (!didPop) _back(); }, child: Scaffold(
-      appBar: _tab == 0 ? null : AppBar(title: Text.rich(TextSpan(text: 'Iqra', children: [
-        TextSpan(text: 'Verse', style: TextStyle(color: theme.colorScheme.primary)),
-      ]))),
-      body: SafeArea(child: _tab == 3 && !_preview ? LiveCoursesScreen(key: ValueKey(variant['id']), session: session, subjects: _subjects, learningEnabled: _available('learning')) : _tab == 2 && _preview ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam) : _tab == 2 && _available('practice') ? LivePracticeScreen(
-        key: ValueKey(variant['id']),
-        session: session,
-        variant: variant,
-        subjects: _subjects,
-        embedded: true,
-      ) : ListView(padding: const EdgeInsets.all(20), children: [
-        if (!LocalBackendSession.production) const Text('Local development · server data'),
-        if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
-        if (_message != null) Text(_message!),
-        ...children,
-      ])),
-      bottomNavigationBar: NavigationBar(selectedIndex: _tab,
-        onDestinationSelected: _busy ? null : _openTab,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Test'),
-          NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
-          NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
-        ]),
-    ));
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        appBar: _tab == 0
+            ? null
+            : _tab == 4
+            ? AppBar(
+                leading: BackButton(onPressed: () => _openTab(0)),
+                title: const Text('Settings'),
+              )
+            : AppBar(
+                title: Text.rich(
+                  TextSpan(
+                    text: 'Iqra',
+                    children: [
+                      TextSpan(
+                        text: 'Verse',
+                        style: TextStyle(color: theme.colorScheme.primary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        body: SafeArea(
+          child: _tab == 3 && !_preview
+              ? LiveCoursesScreen(
+                  key: ValueKey(variant['id']),
+                  session: session,
+                  subjects: _subjects,
+                  learningEnabled: _available('learning'),
+                )
+              : _tab == 2 && _preview
+              ? PracticeScreen(key: ValueKey(_activeExam), exam: _activeExam)
+              : _tab == 2 && _available('practice')
+              ? LivePracticeScreen(
+                  key: ValueKey(variant['id']),
+                  session: session,
+                  variant: variant,
+                  subjects: _subjects,
+                  initialTopicIds: _practiceTopics,
+                  onGraded: _invalidateProgress,
+                  embedded: true,
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    if (!LocalBackendSession.production)
+                      const Text('Local development · server data'),
+                    if (_busy && _tab != 0)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                    if (_message != null) Text(_message!),
+                    ...children,
+                  ],
+                ),
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _busy ? null : _openTab,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.timer_outlined),
+              label: 'Test',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.quiz_outlined),
+              label: 'Practice',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.school_outlined),
+              label: 'Courses',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              label: 'Profile',
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-
   Future<void> _editProfile() async {
-    final controller = TextEditingController(text: session.user?['displayName'] as String? ?? '');
-    String? name;
-    try {
-      name = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+    var edited = session.user?['displayName'] as String? ?? '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
         title: const Text('Edit profile'),
-        content: TextField(controller: controller, maxLength: 200, decoration: const InputDecoration(labelText: 'Full name')),
+        content: TextFormField(
+          initialValue: edited,
+          maxLength: 200,
+          onChanged: (value) => edited = value,
+          decoration: const InputDecoration(labelText: 'Full name'),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, edited.trim()),
+            child: const Text('Save'),
+          ),
         ],
-      ));
-    } finally { controller.dispose(); }
+      ),
+    );
     if (!mounted || name == null || name.isEmpty) return;
     await _run(() async {
       await session.ensureAccess();
-      final response = await session.client.patch<Map<String, dynamic>>('me', data: {'displayName': name});
-      if (mounted) setState(() { session.user = response.data ?? session.user; _message = 'Profile updated.'; });
+      final response = await session.client.patch<Map<String, dynamic>>(
+        'me',
+        data: {'displayName': name},
+      );
+      if (mounted) {
+        setState(() {
+          session.user = response.data ?? session.user;
+          _message = 'Profile updated.';
+        });
+      }
     });
   }
 
@@ -418,43 +846,108 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     final theme = Theme.of(context);
     final name = session.user?['displayName'] ?? 'Student';
     return Scaffold(
-      appBar: AppBar(title: const Text('IqraVerse')),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
-        if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
-        if (_message != null) Text(_message!),
-        if (_tab == 4) ...[
-          const Icon(Icons.account_circle_outlined, size: 72),
-          Text('$name', style: theme.textTheme.headlineSmall),
-          Text('${session.user?['email'] ?? ''}'),
-          const SizedBox(height: 20),
-          _appearance(),
-          FilledButton(onPressed: _busy ? null : _editProfile, child: const Text('Edit profile')),
-          OutlinedButton(onPressed: _busy ? null : () => _run(() async {
-            try { await session.logout(); } finally {
-              _variants = []; _selected = null; _subjects = []; _capabilities = {}; _catalogLoaded = false; _tab = 0; _homeProgress = null; _lastTopicId = null; _lastTopicTitle = null;
-            }
-          }), child: const Text('Sign out')),
-        ] else ...[
-          Text(_tab == 0 ? 'Welcome, $name' : ['Home','Mock examinations','Custom practice','Courses'][_tab], style: theme.textTheme.headlineMedium),
-          const SizedBox(height: 16),
-          if (_tab == 0) ...[
-            const Text('Choose an examination to begin your learning journey.'),
-            const SizedBox(height: 16),
-            if (_variants.isEmpty) const Card(child: ListTile(leading: Icon(Icons.school_outlined), title: Text('No examinations available yet'), subtitle: Text('Published examinations will appear here.'))),
-            for (final variant in _variants) Card(child: ListTile(title: Text('${variant['name']}'), trailing: const Icon(Icons.chevron_right), onTap: _busy ? null : () => _run(() => _choose(variant)))),
-          ] else
-            const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Not available yet'), subtitle: Text('Available after the required learning content is published.'))),
-          const SizedBox(height: 16),
-          OutlinedButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Refresh')),
+      appBar: AppBar(
+        leading: _tab == 4 ? BackButton(onPressed: () => _openTab(0)) : null,
+        title: Text(_tab == 4 ? 'Settings' : 'IqraVerse'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+            if (_message != null) Text(_message!),
+            if (_tab == 4) ...[
+              _settings(),
+            ] else ...[
+              Text(
+                _tab == 0
+                    ? 'Welcome, $name'
+                    : [
+                        'Home',
+                        'Mock examinations',
+                        'Custom practice',
+                        'Courses',
+                      ][_tab],
+                style: theme.textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 16),
+              if (_tab == 0) ...[
+                Text(
+                  _busy
+                      ? 'Loading your examination…'
+                      : 'Choose an examination to begin.',
+                ),
+                const SizedBox(height: 16),
+                if (!_busy && _variants.isEmpty)
+                  const Card(
+                    child: ListTile(
+                      leading: Icon(Icons.school_outlined),
+                      title: Text('No examinations available yet'),
+                      subtitle: Text(
+                        'Published examinations will appear here.',
+                      ),
+                    ),
+                  ),
+                for (final variant in _variants)
+                  Card(
+                    child: ListTile(
+                      title: Text('${variant['name']}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _busy ? null : () => _run(() => _choose(variant)),
+                    ),
+                  ),
+              ] else
+                const Card(
+                  child: ListTile(
+                    leading: Icon(Icons.info_outline),
+                    title: Text('Not available yet'),
+                    subtitle: Text(
+                      'Available after the required learning content is published.',
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _run(_load),
+                child: const Text('Refresh'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: _busy ? null : _openTab,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(
+            icon: Icon(Icons.timer_outlined),
+            label: 'Test',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.quiz_outlined),
+            label: 'Practice',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.school_outlined),
+            label: 'Courses',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
+          ),
         ],
-      ])),
-      bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: _busy ? null : _openTab, destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-        NavigationDestination(icon: Icon(Icons.timer_outlined), label: 'Test'),
-        NavigationDestination(icon: Icon(Icons.quiz_outlined), label: 'Practice'),
-        NavigationDestination(icon: Icon(Icons.school_outlined), label: 'Courses'),
-        NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
-      ]),
+      ),
     );
   }
 
@@ -525,7 +1018,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           }
           _password.clear();
           if (mounted) setState(() {});
-          await _load();
+          await _load(useSessionUser: true);
         }
       });
     }
@@ -647,9 +1140,13 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       );
     }
     final user = session.user;
-    if (user != null && _selected != null && _catalogLoaded) return _dashboard(context);
-    if (LocalBackendSession.hosted && user == null) return _studentAuth(context);
-    if (LocalBackendSession.production && user != null) return _accountHome(context);
+    if (user != null && _selected != null) return _dashboard(context);
+    if (LocalBackendSession.hosted && user == null) {
+      return _studentAuth(context);
+    }
+    if (LocalBackendSession.production && user != null) {
+      return _accountHome(context);
+    }
     return Scaffold(
       appBar: AppBar(title: Text(LocalBackendSession.hosted ? 'My account' : 'Local backend workspace')),
       body: SafeArea(child: ListView(

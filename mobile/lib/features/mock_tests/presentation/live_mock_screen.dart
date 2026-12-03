@@ -19,11 +19,19 @@ String _uuid() {
   return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
 }
 
-/// Review integration only. Not enabled against the health-only Railway service.
+/// The server owns the secure attempt's deadline, count, and final result.
 class LiveMockScreen extends StatefulWidget {
-  const LiveMockScreen({super.key, required this.session, required this.variant});
+  const LiveMockScreen({
+    super.key,
+    required this.session,
+    required this.variant,
+    this.topicNames = const {},
+    this.onPracticeTopics,
+  });
   final LocalBackendSession session;
   final Map<String, dynamic> variant;
+  final Map<String, String> topicNames;
+  final ValueChanged<List<String>>? onPracticeTopics;
   @override
   State<LiveMockScreen> createState() => _LiveMockScreenState();
 }
@@ -36,15 +44,22 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   final _snapshotClock = Stopwatch();
   final _pending = <String>[];
   final _answers = <String, String>{};
-  late final _away = ScreenAwayTracker(grace: const Duration(seconds: 3), newEventId: _uuid);
+  ScreenAwayTracker _away = ScreenAwayTracker(grace: const Duration(seconds: 3), newEventId: _uuid);
+  Future<void> _storageQueue = Future<void>.value();
   Timer? _timer;
   Map<String, dynamic>? _blueprint, _attempt, _result, _recovery;
   DateTime? _serverTime, _deadline;
   int _index = 0, _violations = 0;
+  int _violationLimit = 3;
+  Duration _retrySyncAt = Duration.zero;
+  bool _foreground = true;
+  bool _needsSync = false;
   bool _busy = false, _accepted = false, _finalized = false, _protected = false;
   String? _error;
   String? get _id => _attempt?['id'] as String?;
   bool get _active => _id != null && !_finalized;
+  bool get _canAnswer => !_busy && _foreground && !_needsSync &&
+      _pending.isEmpty && _violations < _violationLimit && _remaining > Duration.zero;
   List get _items => _attempt?['items'] as List? ?? [];
   Duration get _remaining => _serverTime == null || _deadline == null ? Duration.zero :
     remainingMockTime(serverTime: _serverTime!, deadline: _deadline!, elapsed: _snapshotClock.elapsed);
@@ -53,14 +68,14 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !_active) return;
       final event = _away.check(_elapsed.elapsed);
-      if (event != null) _pending.add(event);
-      setState(() {});
-      if (!_busy && (_pending.isNotEmpty || _remaining == Duration.zero)) {
-        unawaited(_run(_sync));
-      }
+      if (event != null) _queue(event);
+      if (_foreground) setState(() {});
+      _trySync();
     });
     unawaited(_run(_load));
   }
@@ -69,12 +84,40 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     if (_busy || !mounted) return;
     setState(() { _busy = true; _error = null; });
     try { await widget.session.ensureAccess(); await action(); }
-    catch (_) { if (mounted) setState(() => _error = 'Request failed. Retry synchronization; no unsaved answer is counted.'); }
-    finally { if (mounted) setState(() => _busy = false); }
+    catch (_) {
+      _retrySyncAt = _elapsed.elapsed + const Duration(seconds: 4);
+      if (mounted) setState(() => _error = 'Request failed. Retry synchronization; no unsaved answer is counted.');
+    }
+    finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        _trySync();
+      }
+    }
   }
 
-  Future<void> _persist() async {
-    await widget.session.writeMockState(jsonEncode({'id': _id, 'key': _key, 'pending': _pending}));
+  void _trySync() {
+    if (!mounted || !_active || !_foreground || _busy || _elapsed.elapsed < _retrySyncAt) return;
+    if (_needsSync || _pending.isNotEmpty || _remaining == Duration.zero ||
+        _violations >= _violationLimit) {
+      unawaited(_run(_sync));
+    }
+  }
+
+  Future<void> _writeMockState(Future<void> Function() write) {
+    final operation = _storageQueue.then((_) => write());
+    _storageQueue = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _persist() {
+    final state = jsonEncode({'id': _id, 'key': _key, 'pending': _pending});
+    return _writeMockState(() => widget.session.writeMockState(state));
+  }
+
+  void _queue(String event) {
+    _pending.add(event);
+    unawaited(_persist().catchError((Object _) {}));
   }
 
   Future<void> _recover() async {
@@ -100,7 +143,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
       _result = await _repo.recover(id, password!);
       _finalized = true;
       _recovery = null;
-      await widget.session.clearMockState();
+      await _writeMockState(widget.session.clearMockState);
       if (_protected) await _setSecure(false);
     });
   }
@@ -157,12 +200,21 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   }
 
   Future<void> _apply(Map<String, dynamic> a) async {
+    if (_id != a['id']) {
+      final policy = (a['integrity'] as Map?)?['policy'] as Map?;
+      _violationLimit = max(1, policy?['violationLimit'] as int? ?? 3);
+      _away = ScreenAwayTracker(
+        grace: Duration(seconds: max(0, policy?['graceSeconds'] as int? ?? 3)),
+        newEventId: _uuid,
+      );
+      if (!_foreground) _away.leave(_elapsed.elapsed);
+    }
     _attempt = a;
     _finalized = a['status'] != 'active';
     _serverTime = DateTime.parse(a['serverTime'] as String);
     _deadline = DateTime.parse(a['deadlineAt'] as String);
     _snapshotClock..reset()..start();
-    _violations = (a['integrity'] as Map?)?['countedViolations'] as int? ?? 0;
+    _violations = max(_violations, (a['integrity'] as Map?)?['countedViolations'] as int? ?? 0);
     _answers.clear();
     for (final row in a['savedAnswers'] as List? ?? []) {
       _answers[row['itemId'] as String] = row['answer'] as String;
@@ -173,49 +225,82 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   Future<void> _fetchResult() async {
     _finalized = true;
     _result = await _repo.result(_id!);
-    await widget.session.clearMockState();
+    await _writeMockState(widget.session.clearMockState);
     if (_protected) await _setSecure(false);
   }
 
   Future<void> _sync() async {
     if (_id == null) return;
-    while (_pending.isNotEmpty && !_finalized) {
-      await _persist();
-      final reply = await _repo.reportScreenAway(_id!, _pending.first);
-      _pending.removeAt(0);
-      await _persist();
-      _violations = (reply['integrity'] as Map?)?['countedViolations'] as int? ?? _violations;
-      if (reply['status'] != 'active') { await _fetchResult(); return; }
-    }
-    if (!_finalized) {
-      await _apply(await _repo.resume(_id!));
-    } else if (_result == null) {
-      await _fetchResult();
+    _needsSync = false;
+    try {
+      while (_pending.isNotEmpty && !_finalized) {
+        await _persist();
+        final Map<String, dynamic> reply;
+        try {
+          reply = await _repo.reportScreenAway(_id!, _pending.first);
+        } on DioException catch (error) {
+          if (error.response?.statusCode != 409) rethrow;
+          final snapshot = await _repo.resume(_id!);
+          if (snapshot['status'] == 'active') rethrow;
+          await _apply(snapshot);
+          return;
+        }
+        _pending.removeAt(0);
+        _violations = max(
+          _violations,
+          (reply['integrity'] as Map?)?['countedViolations'] as int? ?? _violations,
+        );
+        if (reply['status'] != 'active') {
+          await _fetchResult();
+          return;
+        }
+        await _persist();
+      }
+      if (!_finalized) {
+        await _apply(await _repo.resume(_id!));
+        if (_active && (_violations >= _violationLimit || _remaining == Duration.zero)) {
+          _retrySyncAt = _elapsed.elapsed + const Duration(seconds: 4);
+        }
+      } else if (_result == null) {
+        await _fetchResult();
+      }
+    } catch (_) {
+      _needsSync = _active;
+      rethrow;
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wasForeground = _foreground;
+    _foreground = state == AppLifecycleState.resumed;
     if (!_active) return;
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (!_foreground) {
       _away.leave(_elapsed.elapsed);
-    } else if (state == AppLifecycleState.resumed) {
+    } else if (!wasForeground) {
       final event = _away.resume(_elapsed.elapsed);
-      if (event != null) _pending.add(event);
-      unawaited(_run(_sync));
+      if (event != null) _queue(event);
+      _needsSync = true;
+      _retrySyncAt = Duration.zero;
+      setState(() {});
+      _trySync();
     }
   }
 
   Future<void> _save(String item, String option) async {
-    if (_pending.isNotEmpty) await _sync();
-    if (!_active || _remaining == Duration.zero) return;
+    if (!_active || !_foreground || _needsSync || _pending.isNotEmpty ||
+        _violations >= _violationLimit || _remaining == Duration.zero) {
+      return;
+    }
     await _repo.saveAnswer(_id!, item, option);
     _answers[item] = option;
   }
 
   Future<void> _submit() async {
-    if (_pending.isNotEmpty) await _sync();
-    if (!_active) return;
+    if (!_active || !_foreground || _needsSync || _pending.isNotEmpty ||
+        _violations >= _violationLimit || _remaining == Duration.zero) {
+      return;
+    }
     await _repo.submit(_id!);
     await _fetchResult();
   }
@@ -230,20 +315,35 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
+    final result = _result;
+    if (result != null) {
+      return PopScope(
+        canPop: !_busy,
+        child: ExamResultPanel(
+          result: result,
+          subjects: (result['subjectBreakdown'] as List? ?? [])
+              .whereType<Map>().map((s) => Map<String, dynamic>.from(s)).toList(),
+          items: _items.whereType<Map>().toList(),
+          topicNames: widget.topicNames,
+          appSwitches: _id == null ? null : (counted: _violations, limit: _violationLimit),
+          onContinue: () => Navigator.pop(context),
+          onPracticeTopics: widget.onPracticeTopics == null ? null : (topics) {
+            Navigator.pop(context);
+            widget.onPracticeTopics!(topics);
+          },
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final seconds = _remaining.inSeconds;
     final time = '${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}';
     final item = _items.isEmpty ? null : _items[_index] as Map;
     return PopScope(canPop: !_active && !_busy, child: Scaffold(
-      appBar: AppBar(title: Text(_active ? time : _result != null ? 'NSCT' : 'NSCT Test'), automaticallyImplyLeading: !_active),
+      appBar: AppBar(title: Text(_active ? time : 'NSCT Test'), automaticallyImplyLeading: !_active),
       body: SafeArea(child: ListView(key: ValueKey(_active ? _index : -1), padding: const EdgeInsets.all(20), children: [
         if (_busy) const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
         if (_error != null) Text(_error!),
-        if (_result != null) ...[
-          ExamResultPanel(result: _result!,
-            subjects: (_result!['subjectBreakdown'] as List? ?? []).whereType<Map>().map((s) => Map<String,dynamic>.from(s)).toList(),
-            onContinue: () => Navigator.pop(context)),
-        ] else if (_recovery != null) ...[
+        if (_recovery != null) ...[
           const Text('Previous secure attempt', style: TextStyle(fontWeight: FontWeight.bold)),
           const Text('Your previous session is unavailable. You can finalize its saved answers with your password; active sessions cannot be transferred.'),
           FilledButton(onPressed: _busy ? null : _recover, child: const Text('Recover saved result')),
@@ -253,7 +353,9 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
         ] else if (_active && item != null) ...[
           Text('Question ${_index + 1} / ${_items.length}', style: theme.textTheme.headlineSmall),
           Text('${_answers.length} answers saved'),
-          Text('Counted screen-away events: $_violations / 3'),
+          Text('App switches counted: $_violations / $_violationLimit'),
+          if (_pending.isNotEmpty) Text('${_pending.length} awaiting confirmation'),
+          if (_violations >= _violationLimit) const Text('Finalizing your test…'),
           if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
           LinearProgressIndicator(value: (_answers.length / _items.length).clamp(0.0,1.0).toDouble()),
           const SizedBox(height: 22),
@@ -261,14 +363,14 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           for (final option in item['options'] as List)
             Card(child: ListTile(title: Text('${option['label']}'), selected: _answers[item['id']] == option['id'],
               leading: Icon(_answers[item['id']] == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-              onTap: _busy || seconds == 0 || _pending.isNotEmpty ? null : () => _run(() => _save(item['id'] as String, option['id'] as String)))),
+              onTap: _canAnswer ? () => _run(() => _save(item['id'] as String, option['id'] as String)) : null)),
           const SizedBox(height: 20),
-          OutlinedButton(onPressed: _busy || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
+          OutlinedButton(onPressed: !_canAnswer || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
           const SizedBox(height: 10),
-          if (_index < _items.length - 1) FilledButton(onPressed: _busy ? null : () => setState(() => _index++), child: const Text('Next question')),
+          if (_index < _items.length - 1) FilledButton(onPressed: _canAnswer ? () => setState(() => _index++) : null, child: const Text('Next question')),
           const SizedBox(height: 10),
           if (_error != null || _pending.isNotEmpty) OutlinedButton(onPressed: _busy ? null : () => _run(_sync), child: const Text('Retry synchronization')),
-          FilledButton(onPressed: _busy ? null : () async {
+          FilledButton(onPressed: !_canAnswer ? null : () async {
             final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
               title: const Text('Submit final examination?'), content: Text('${_items.length - _answers.length} unanswered.'),
               actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),

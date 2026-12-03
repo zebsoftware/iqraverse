@@ -1,20 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/theme_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
-class LessonScreen extends StatefulWidget {
+class LessonScreen extends ConsumerStatefulWidget {
   const LessonScreen({super.key, required this.title, required this.sections});
   final String title;
   final List<String> sections;
 
   @override
-  State<LessonScreen> createState() => _LessonScreenState();
+  ConsumerState<LessonScreen> createState() => _LessonScreenState();
 }
 
-class _LessonScreenState extends State<LessonScreen> {
+class _LessonScreenState extends ConsumerState<LessonScreen> {
   int _index = 0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final readingStyle = theme.textTheme.bodyLarge?.apply(
+      fontSizeFactor: ref.watch(readingSizeProvider).multiplier,
+    );
     final finished = _index + 1 == widget.sections.length;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
@@ -27,7 +32,7 @@ class _LessonScreenState extends State<LessonScreen> {
           const SizedBox(height: 24),
           Card(child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(widget.sections[_index], style: theme.textTheme.bodyLarge),
+            child: Text(widget.sections[_index], style: readingStyle),
           )),
           const SizedBox(height: 16),
           Row(children: [

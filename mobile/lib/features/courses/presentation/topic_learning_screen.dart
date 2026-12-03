@@ -1,19 +1,21 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/theme_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/network/local_backend_session.dart';
 
 /// A topic reader backed only by authorized, published server lessons.
-class TopicLearningScreen extends StatefulWidget {
+class TopicLearningScreen extends ConsumerStatefulWidget {
   const TopicLearningScreen({super.key, required this.session, required this.topicId, required this.title});
   final LocalBackendSession session;
   final String topicId;
   final String title;
 
   @override
-  State<TopicLearningScreen> createState() => _TopicLearningScreenState();
+  ConsumerState<TopicLearningScreen> createState() => _TopicLearningScreenState();
 }
 
-class _TopicLearningScreenState extends State<TopicLearningScreen> {
+class _TopicLearningScreenState extends ConsumerState<TopicLearningScreen> {
   static const _detailBatchSize = 4;
   CancelToken _request = CancelToken();
   late Future<List<Map<String, dynamic>>> _lessons;
@@ -67,6 +69,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final readingStyle = theme.textTheme.bodyLarge?.apply(
+      fontSizeFactor: ref.watch(readingSizeProvider).multiplier,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Topic overview'), actions: [
         IconButton(onPressed: _retry, icon: const Icon(Icons.refresh), tooltip: 'Refresh lessons'),
@@ -112,7 +117,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 children: [
                   Text('${lesson['title'] ?? ''}', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 12),
-                  if ('${lesson['summary'] ?? ''}'.trim().isNotEmpty) Text('${lesson['summary']}', style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                  if ('${lesson['summary'] ?? ''}'.trim().isNotEmpty) Text('${lesson['summary']}', style: readingStyle?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 16),
                   const Divider(),
                   const SizedBox(height: 12),
@@ -120,7 +125,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                     const Text('Full explanation not available.')
                   else
                     for (final paragraph in '${lesson['bodyText']}'.split(RegExp(r'\n\s*\n')))
-                      Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(paragraph, style: theme.textTheme.bodyLarge?.copyWith(height: 1.65))),
+                      Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(paragraph, style: readingStyle?.copyWith(height: 1.65))),
                   const Divider(),
                   Text('Source: ${lesson['sourceTitle'] ?? 'Not specified'}', style: theme.textTheme.bodySmall),
                 ],

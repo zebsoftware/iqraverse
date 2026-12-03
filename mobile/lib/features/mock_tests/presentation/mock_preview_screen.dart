@@ -69,10 +69,7 @@ class _MockPreviewScreenState extends State<MockPreviewScreen> {
     if (_submitted) {
       final correct = _answers.entries.where((entry) => _questions[entry.key].correctIndex == entry.value).length;
       final subjects = examSubjects(widget.exam);
-      return Scaffold(
-        appBar: AppBar(title: const Text('Sample test')),
-        body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-          ExamResultPanel(sample: true, result: {
+      return ExamResultPanel(sample: true, result: {
             'earnedMarks': correct, 'availableMarks': _questions.length,
             'correct': correct, 'incorrect': _answers.length - correct,
             'unanswered': _questions.length - _answers.length,
@@ -88,9 +85,7 @@ class _MockPreviewScreenState extends State<MockPreviewScreen> {
               'availableMarks': _questions.where((q) => q.area == area).length,
               'earnedMarks': _answers.entries.where((e) => _questions[e.key].area == area && _questions[e.key].correctIndex == e.value).length,
             },
-          ], onContinue: () => Navigator.pop(context)),
-        ])),
-      );
+          ], onContinue: () => Navigator.pop(context));
     }
     final question = _questions[_index];
     final minutes = (_seconds ~/ 60).toString().padLeft(2, '0');
