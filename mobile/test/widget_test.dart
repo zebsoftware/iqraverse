@@ -2,8 +2,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:iqraverse/app/app.dart';
+import 'package:iqraverse/core/network/local_backend_session.dart';
+import 'package:iqraverse/features/courses/presentation/topic_learning_screen.dart';
 
 void main() {
+  test('Catalog cache expires, isolates keys and clears', () {
+    var now = DateTime.utc(2026);
+    final cache = CatalogMemoryCache(clock: () => now);
+    cache.put('student-a:syllabus-v1', [{'name': 'Programming'}]);
+    expect(cache.read('student-a:syllabus-v1')?.single['name'], 'Programming');
+    expect(cache.read('student-b:syllabus-v1'), isNull);
+    expect(cache.read('student-a:syllabus-v2'), isNull);
+    now = now.add(const Duration(minutes: 5));
+    expect(cache.read('student-a:syllabus-v1'), isNull);
+    cache.put('new', []);
+    cache.clear();
+    expect(cache.read('new'), isNull);
+  });
+  test('Catalog cache bounds entries and retains recently used metadata', () {
+    final cache = CatalogMemoryCache();
+    for (var i = 0; i < 8; i++) {
+      cache.put('$i', []);
+    }
+    expect(cache.read('0'), isNotNull);
+    cache.put('8', []);
+    expect(cache.read('1'), isNull);
+    expect(cache.read('0'), isNotNull);
+  });
+  test('Lesson parser preserves blank lines within fenced code', () {
+    final blocks = splitLessonBlocks('## Heading\n\n```dart\nint x = 1;\n\nprint(x);\n```\n\nSummary');
+    expect(blocks.length, 3);
+    expect(blocks[1], contains('1;\n\nprint'));
+  });
+
   testWidgets('Student can choose and switch examination', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(child: IqraVerseApp()),

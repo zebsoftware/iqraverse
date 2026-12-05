@@ -38,7 +38,7 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
         continue-on-error: true
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --reporter expanded
       - name: Build universal Android release APK
         run: flutter build apk --release --target-platform=android-arm,android-arm64,android-x64 --dart-define=IQRA_PRODUCTION_BACKEND=true
       - name: Verify universal APK size

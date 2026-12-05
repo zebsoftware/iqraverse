@@ -283,10 +283,12 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
         await _run(() => _load(useSessionUser: true));
       }
     } catch (error) {
-      if (mounted) setState(() {
-        _restoreFailed = true;
-        _message = LocalBackendSession.safeError(error);
-      });
+      if (mounted) {
+        setState(() {
+          _restoreFailed = true;
+          _message = LocalBackendSession.safeError(error);
+        });
+      }
     } finally {
       if (mounted) setState(() => _restoringSession = false);
     }
@@ -371,7 +373,6 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       _resetProgress();
     });
     await session.ensureAccess();
-    _refreshProgress();
     final subjects = await session.cachedCatalog(
       'subjects:${variant['id']}:${variant['activeSyllabusId']}',
       () => CatalogRepository(session.client).subjects(
@@ -384,6 +385,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       _subjects = subjects;
       _catalogLoaded = true;
     });
+    _refreshProgress();
   }
 
   Future<void> _switchExam() async {

@@ -24,13 +24,14 @@ class LocalBackendSession {
   Map<String, dynamic>? user;
   DateTime? _expires;
   Future<void>? _refreshing;
-  final Map<String, (DateTime, List<Map<String, dynamic>>)> _catalogCache = {};
+  final CatalogMemoryCache _catalogCache = CatalogMemoryCache();
 
   Future<List<Map<String, dynamic>>> cachedCatalog(String key, Future<List<Map<String, dynamic>>> Function() load) async {
     await ensureAccess();
     final account = user?['id'];
-    final cached = _catalogCache[key];
-    if (cached != null && DateTime.now().difference(cached.$1) < const Duration(minutes: 5)) return cached.$2;
+    final scopedKey = '$account:$key';
+    final cached = _catalogCache.read(scopedKey);
+    if (cached != null) return cached;
     final diskKey = '$_key.catalog';
     if (key.startsWith('subjects:') && account != null) {
       try {
@@ -41,7 +42,7 @@ class LocalBackendSession {
           final age = DateTime.now().difference(DateTime.parse(saved['savedAt'] as String));
           if (!age.isNegative && age < const Duration(minutes: 5) && user?['id'] == account) {
             final rows = (saved['rows'] as List).map((row) => Map<String,dynamic>.from(row as Map)).toList();
-            _catalogCache[key] = (DateTime.parse(saved['savedAt'] as String), rows);
+            _catalogCache.put(scopedKey, rows, savedAt: DateTime.parse(saved['savedAt'] as String));
             return rows;
           }
         }
@@ -49,8 +50,7 @@ class LocalBackendSession {
     }
     final value = await load();
     if (user?['id'] == account && account != null) {
-      if (_catalogCache.length >= 8) _catalogCache.remove(_catalogCache.keys.first);
-      _catalogCache[key] = (DateTime.now(), value);
+      _catalogCache.put(scopedKey, value);
       if (key.startsWith('subjects:')) {
         try {
           final encoded = jsonEncode({'account': account, 'key': key, 'savedAt': DateTime.now().toIso8601String(), 'rows': value});
@@ -126,6 +126,7 @@ class LocalBackendSession {
     if (roles is! List || roles.length != 1 || roles.single != 'student') {
       throw StateError('Student account required.');
     }
+    if (user?['id'] != account['id']) _catalogCache.clear();
     await _storage.write(key: _key, value: refresh);
     client.options.headers['Authorization'] = 'Bearer $access';
     user = account;
@@ -225,4 +226,25 @@ class LocalBackendSession {
     }
     return 'Unable to complete the request. Check the session and server.';
   }
+}
+
+/// Bounded, account-scoped metadata only. A clock can be injected in tests.
+class CatalogMemoryCache {
+  CatalogMemoryCache({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  final DateTime Function() _clock;
+  final _entries = <String, (DateTime, List<Map<String, dynamic>>)>{};
+  List<Map<String, dynamic>>? read(String key) {
+    final entry = _entries.remove(key);
+    if (entry == null) return null;
+    final age = _clock().difference(entry.$1);
+    if (age.isNegative || age >= const Duration(minutes: 5)) return null;
+    _entries[key] = entry;
+    return entry.$2;
+  }
+  void put(String key, List<Map<String, dynamic>> rows, {DateTime? savedAt}) {
+    _entries.remove(key);
+    if (_entries.length >= 8) _entries.remove(_entries.keys.first);
+    _entries[key] = (savedAt ?? _clock(), rows);
+  }
+  void clear() => _entries.clear();
 }
