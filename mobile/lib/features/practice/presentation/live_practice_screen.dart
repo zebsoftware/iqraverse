@@ -237,91 +237,49 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               const Text('No published subjects loaded.'),
             ] else ...[
               const SizedBox(height: 16),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final subject in _subjects)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text('${subject['name']}'),
-                          labelStyle: TextStyle(
-                            color: _subjectId == subject['id']
-                                ? colors.onPrimary
-                                : colors.onSurfaceVariant,
-                          ),
-                          shape: const StadiumBorder(),
-                          side: BorderSide(
-                            color: _subjectId == subject['id']
-                                ? colors.primary
-                                : colors.outline,
-                          ),
-                          showCheckmark: false,
-                          selectedColor: colors.primary,
-                          selected: _subjectId == subject['id'],
-                          onSelected: _busy
-                              ? null
-                              : (_) => setState(() {
-                                  _subjectId = subject['id'] as String;
-                                }),
-                        ),
-                      ),
+              Text('SUBJECT & TOPICS', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 8),
+              StudyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                DropdownButtonFormField<String>(
+                  key: ValueKey(_subjectId),
+                  initialValue: _subjectId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Subject', prefixIcon: Icon(Icons.school_outlined)),
+                  items: [for (final subject in _subjects)
+                    DropdownMenuItem(value: subject['id'] as String, child: Text('${subject['name']}', overflow: TextOverflow.ellipsis))],
+                  onChanged: _busy ? null : (id) => setState(() { _subjectId = id; }),
+                ),
+                const SizedBox(height: 12),
+                DropdownButton<String>(
+                  isExpanded: true,
+                  hint: const Text('Add a topic'),
+                  items: [
+                    if (visible.isNotEmpty) const DropdownMenuItem(value: '', child: Text('All topics in this subject')),
+                    for (final topic in visible)
+                      DropdownMenuItem(value: topic['id'] as String, child: Text('${topic['name']}', overflow: TextOverflow.ellipsis)),
                   ],
+                  onChanged: _busy || visible.isEmpty ? null : (id) {
+                    if (id == null) return;
+                    if (id.isEmpty) {
+                      setState(() { _topics.addAll(visible.map((t) => t['id'] as String)); _key = null; });
+                    } else {
+                      _selectTopic(id, true);
+                    }
+                  },
                 ),
-              ),
-              const SizedBox(height: 12),
-              if (visible.isEmpty)
-                const StudyPanel(
-                  child: Text('No topics published for this subject.'),
-                )
-              else
-                StudyPanel(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (final (index, topic) in visible.indexed) ...[
-                        if (index > 0)
-                          Divider(height: 1, color: colors.outline),
-                        CheckboxListTile(
-                          title: Text('${topic['name']}'),
-                          value: _topics.contains(topic['id']),
-                          onChanged: _busy
-                              ? null
-                              : (selected) => _selectTopic(
-                                  topic['id'] as String,
-                                  selected == true,
-                                ),
-                        ),
-                      ],
-                      Divider(height: 1, color: colors.outline),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                final ids = visible.map(
-                                  (topic) => topic['id'] as String,
-                                );
-                                setState(() {
-                                  if (ids.every(_topics.contains)) {
-                                    _topics.removeAll(ids);
-                                  } else {
-                                    _topics.addAll(ids);
-                                  }
-                                  _key = null;
-                                });
-                              },
-                        child: Text(
-                          visible.every(
-                                (topic) => _topics.contains(topic['id']),
-                              )
-                              ? 'Clear this subject'
-                              : 'Select all in this subject',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 8),
+                if (_topics.isEmpty) const Text('Choose one or more topics.')
+                else Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final subject in _subjects)
+                    for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
+                      if (_topics.contains(topic['id']))
+                        InputChip(label: Text('${topic['name']}'), onDeleted: _busy ? null : () => _selectTopic(topic['id'] as String, false)),
+                ]),
+                if (_topics.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(
+                  onPressed: _busy ? null : () => setState(() { _topics.clear(); _key = null; }),
+                  child: const Text('Clear selected topics'),
+                )),
+              ])),
               const SizedBox(height: 20),
               Text('DIFFICULTY', style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),

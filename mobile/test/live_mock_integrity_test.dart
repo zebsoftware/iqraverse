@@ -83,6 +83,36 @@ void main() {
     expect(session.saved, isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('Android native excursions honor grace and finalize after three', (tester) async {
+    final session = _MockSession();
+    session.adapter.graceSeconds = 3;
+    const channel = MethodChannel('iqraverse/secure_window');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => true);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      session.client.close(force: true);
+    });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(MaterialApp(home: LiveMockScreen(
+      session: session, variant: const {'id': 'exam', 'activeSyllabusId': 'syllabus'},
+    )));
+    await tester.pumpAndSettle();
+    Future<void> excursion(int milliseconds) async {
+      await messenger.handlePlatformMessage(channel.name,
+        const StandardMethodCodec().encodeMethodCall(MethodCall('screenAway', milliseconds)), (_) {});
+      await tester.pumpAndSettle();
+    }
+    await excursion(1200);
+    expect(session.adapter.events, isEmpty);
+    for (var count = 1; count <= 3; count++) {
+      await excursion(3100);
+      expect(session.adapter.events.length, count);
+    }
+    expect(session.adapter.manualSubmissions, 0);
+    expect(find.text('Auto-submitted'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _MockSession extends LocalBackendSession {
@@ -112,11 +142,12 @@ class _MockAdapter implements HttpClientAdapter {
   final requests = <String>[];
   Completer<void>? answerSave;
   int manualSubmissions = 0;
+  int graceSeconds = 0;
 
   Map<String, Object> get integrity => {
     'countedViolations': events.length,
     // The tracker unit tests cover the normal three-second grace period.
-    'policy': {'graceSeconds': 0, 'violationLimit': 3},
+    'policy': {'graceSeconds': graceSeconds, 'violationLimit': 3},
   };
 
   bool get submitted => events.length >= 3;

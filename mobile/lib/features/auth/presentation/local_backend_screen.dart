@@ -548,7 +548,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                       : canResume
                       ? () => _openLessons(_lastTopicId!, _lastTopicTitle!)
                       : _study,
-                  child: Text(canResume ? 'Resume lesson' : 'Browse syllabus'),
+                  child: Text(canResume ? 'Resume lesson' : 'Start learning'),
                 ),
             ],
           ),
@@ -634,6 +634,23 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
               ],
             ),
           ),
+        const SizedBox(height: 20),
+        Text('Your study workspace', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 10),
+        StudyPanel(child: Column(children: [
+          if (!_preview && _catalogLoaded)
+            Row(children: [
+              Expanded(child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.layers_outlined, color: colors.secondary), title: Text('${_subjects.length}'), subtitle: const Text('Subjects'))),
+              Expanded(child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.menu_book_outlined, color: colors.primary), title: Text('${topics.length}'), subtitle: const Text('Topics'))),
+            ]),
+          ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.auto_stories_outlined, color: colors.primary),
+            title: const Text('Learning resources'), subtitle: const Text('Explore published study material'),
+            trailing: const Icon(Icons.chevron_right), onTap: canStudy ? _study : null),
+          const Divider(),
+          ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.insights_outlined, color: colors.secondary),
+            title: const Text('Your progress'), subtitle: const Text('Review practice performance'),
+            trailing: const Icon(Icons.chevron_right), onTap: canPractice ? _progress : null),
+        ])),
       ],
     );
   }

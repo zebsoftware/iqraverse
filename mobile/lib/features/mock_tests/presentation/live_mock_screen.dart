@@ -55,6 +55,8 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   int _violationLimit = 3;
   Duration _retrySyncAt = Duration.zero;
   bool _foreground = true;
+  bool _nativeTracking = false;
+  Duration _grace = const Duration(seconds: 3);
   bool _needsSync = false;
   bool _busy = false, _accepted = false, _finalized = false, _protected = false;
   String? _error;
@@ -70,11 +72,12 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _secure.setMethodCallHandler(_nativeEvent);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !_active) return;
-      final event = _away.check(_elapsed.elapsed);
+      final event = _nativeTracking ? null : _away.check(_elapsed.elapsed);
       if (event != null) _queue(event);
       if (_foreground) {
         _clockSeconds.value = _remaining.inSeconds;
@@ -193,8 +196,20 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   }
 
   Future<void> _setSecure(bool value) async {
-    await _secure.invokeMethod<void>('setSecure', value);
+    final supported = await _secure.invokeMethod<bool>('setSecure', value);
+    _nativeTracking = value && supported == true;
     _protected = value;
+  }
+
+  Future<void> _nativeEvent(MethodCall call) async {
+    if (call.method != 'screenAway' || !_nativeTracking || !_active || !mounted) return;
+    final milliseconds = call.arguments;
+    if (milliseconds is! int || milliseconds < _grace.inMilliseconds) return;
+    _queue(_uuid());
+    _needsSync = true;
+    _retrySyncAt = Duration.zero;
+    setState(() {});
+    _trySync();
   }
 
   Future<void> _start() async {
@@ -208,11 +223,12 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     if (_id != a['id']) {
       final policy = (a['integrity'] as Map?)?['policy'] as Map?;
       _violationLimit = max(1, policy?['violationLimit'] as int? ?? 3);
+      _grace = Duration(seconds: max(0, policy?['graceSeconds'] as int? ?? 3));
       _away = ScreenAwayTracker(
-        grace: Duration(seconds: max(0, policy?['graceSeconds'] as int? ?? 3)),
+        grace: _grace,
         newEventId: _uuid,
       );
-      if (!_foreground) _away.leave(_elapsed.elapsed);
+      if (!_foreground && !_nativeTracking) _away.leave(_elapsed.elapsed);
     }
     _attempt = a;
     _finalized = a['status'] != 'active';
@@ -282,9 +298,9 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     _foreground = state == AppLifecycleState.resumed;
     if (!_active) return;
     if (!_foreground) {
-      _away.leave(_elapsed.elapsed);
+      if (!_nativeTracking) _away.leave(_elapsed.elapsed);
     } else if (!wasForeground) {
-      final event = _away.resume(_elapsed.elapsed);
+      final event = _nativeTracking ? null : _away.resume(_elapsed.elapsed);
       if (event != null) _queue(event);
       _needsSync = true;
       _clockSeconds.value = _remaining.inSeconds;
@@ -321,9 +337,10 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _secure.setMethodCallHandler(null);
     _timer?.cancel();
     _clockSeconds.dispose();
-    if (_protected) unawaited(_secure.invokeMethod<void>('setSecure', false).catchError((Object _) {}));
+    if (_protected) unawaited(_secure.invokeMethod<bool>('setSecure', false).then<void>((_) {}).catchError((Object _) {}));
     super.dispose();
   }
 
@@ -369,7 +386,11 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           Text('Question ${_index + 1} / ${_items.length}', style: theme.textTheme.headlineSmall),
           Text('${_answers.length} answers saved'),
           if (_savingItem != null) const Text('Saving answer…'),
-          Text('App switches counted: $_violations / $_violationLimit'),
+          Card(child: ListTile(
+            leading: Icon(Icons.shield_outlined, color: _violations > 0 ? theme.colorScheme.error : theme.colorScheme.primary),
+            title: Text('App switches counted: $_violations / $_violationLimit'),
+            subtitle: Text('Leaving for ${_grace.inSeconds} seconds or longer counts as a violation. The server finalizes at the limit.'),
+          )),
           if (_pending.isNotEmpty) Text('${_pending.length} awaiting confirmation'),
           if (_violations >= _violationLimit) const Text('Finalizing your test…'),
           if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
