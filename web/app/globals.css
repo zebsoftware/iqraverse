@@ -253,3 +253,345 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,
 @media(max-width:700px){.newTop{padding:10px 12px;gap:6px}.newBrand{font-size:20px;gap:4px}.newBrand svg{width:32px;height:29px}.newTopActions{gap:6px}.newTop .examSwitchNew{padding:7px 8px;font-size:12px}.newTop .examSwitchNew svg:first-child{display:none}.premiumMobileNav>summary{padding:6px}.premiumMobileNav>summary span{display:none}.newTop .newAvatar{width:32px;height:32px;font-size:12px}.accountDropdown>summary{gap:2px}.premiumAccountMenu,.premiumMobileNav .navMenu{position:fixed;top:66px;right:10px;left:auto;width:min(365px,calc(100vw - 20px));max-height:calc(100dvh - 78px);overflow:auto}.studentShell>.workspace{padding:20px 12px 30px}.premiumGreeting{margin-bottom:16px}.studyWelcome.premiumHero{grid-template-columns:1fr;min-height:0;padding:20px;gap:10px}.premiumHeroArt{height:130px;min-height:0;background-position:center;mask-image:none;margin:0}.premiumHero .button{font-size:13px}.premiumHero .actions{flex-wrap:wrap}.premiumStats{gap:8px}.welcomeStats>.premiumStat{padding:12px 10px;gap:8px;min-height:100px}.premiumStat .premiumGlyph{width:35px;height:35px;border-radius:8px}.premiumStat .premiumGlyph svg{width:20px;height:20px}.premiumQuickGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.newProfile{grid-template-columns:1fr}.newProfile .appearanceCard{grid-row:auto}.premiumMockMetrics{gap:6px}.premiumMockMetrics>div{padding:8px}.premiumMockMetrics b{font-size:15px}.premiumMockActions>.button{width:100%}.newTop:has(.newTopActions>.button){flex-wrap:wrap}.newTop:has(.newTopActions>.button) .newTopActions{flex-wrap:wrap;flex:1;justify-content:flex-end}}
 @media(max-width:360px){.newBrand{font-size:17px}.newBrand svg{width:26px}.newTop .examSwitchNew{padding:6px;font-size:11px}.newTop .accountDropdown>summary svg{display:none}.premiumStat .premiumGlyph{display:none}.premiumHero .actions>.button{width:100%}.premiumMockMetrics{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Google sign-in integration */
+.googleSignInHost {
+  color-scheme: normal;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 6px 0;
+}
+.googleSignInHost iframe {
+  color-scheme: normal;
+}
+
+/* Premium Google button */
+.accountGoogle.googlePremium {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.accountGoogle.googlePremium:disabled {
+  opacity: .75;
+  cursor: not-allowed;
+}
+
+
+/* Public navigation - Design 2 */
+
+.publicTop .newTopActions {
+  gap: 12px;
+}
+
+.publicTop .newTopActions > button {
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 9px 19px;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: background .2s, border-color .2s,
+              box-shadow .2s;
+}
+
+.publicTop .newTopActions > button:hover:not(:disabled) {
+  background: var(--iq-soft);
+  border-color: var(--green);
+}
+
+.publicTop .newTopActions > button:nth-last-child(2) {
+  background: var(--iq-soft);
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+
+.publicTop .newTopActions > button:last-child {
+  background: var(--iq-coral);
+  border-color: var(--iq-coral);
+  color: var(--iq-coral-ink);
+  font-weight: 700;
+  padding-inline: 22px;
+  box-shadow: 0 4px 14px #ff9e7c26;
+}
+
+.publicTop .newTopActions > button:last-child:hover:not(:disabled) {
+  background: var(--iq-coral);
+  border-color: var(--iq-coral);
+  box-shadow: 0 4px 18px #ff9e7c45;
+}
+
+@media (max-width: 700px) {
+  .publicTop .newTopActions {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .publicTop .newTopActions > button {
+    padding: 7px 11px;
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .publicTop .newTopActions > button:last-child {
+    padding-inline: 14px;
+  }
+}
+
+/* Registration - Prototype A */
+
+.authCredentials .registerLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.authCredentials .registerLabel svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.authCredentials .accountPassword {
+  position: relative;
+  display: block;
+}
+
+.accountPage .accountForm.authCredentials .accountPassword input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.authCredentials .accountPassword .accountTextButton {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.authCredentials .accountPassword .accountTextButton:hover {
+  color: var(--green);
+  background: var(--iq-soft);
+}
+
+.accountPage .accountForm.authCredentials .field {
+  margin-block: 10px;
+  gap: 6px;
+}
+
+.accountPage .accountForm.authCredentials .field input {
+  min-height: 42px;
+  border-radius: 8px;
+}
+
+.authCredentials input::placeholder {
+  font-weight: 400;
+  opacity: 1;
+  color: var(--muted);
+}
+
+.authCredentials .button.full {
+  border-radius: 9px;
+  font-weight: 700;
+}
+
+.authCredentials .accountSwitch .accountTextButton {
+  color: var(--green);
+}
+
+.authCredentials > * {
+  width: 100%;
+  max-width: 400px;
+  align-self: center;
+}
+
+
+
+/* Unified login and registration */
+
+.authCredentials > * {
+  width: 100%;
+  max-width: 400px;
+  min-width: 0;
+  align-self: center;
+}
+
+.authCredentials .accountRecovery {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.authCredentials .accountRecovery .accountTextButton,
+.authCredentials .accountSwitch .accountTextButton {
+  color: var(--green);
+}
+
+.authCredentials .googleSignInHost {
+  color-scheme: normal;
+  width: 100%;
+  max-width: 400px;
+  min-height: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.authCredentials .googleSignInHost iframe {
+  color-scheme: normal;
+}
+
+
+/* Mobile public navigation and authentication */
+
+.mobilePublicNav {
+  display: none;
+}
+
+@media (max-width: 700px) {
+
+  .top.newTop.publicTop {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 64px;
+    padding: 10px 16px;
+  }
+
+  .top.newTop.publicTop > .newTopActions {
+    display: none;
+  }
+
+  .publicTop .mobilePublicNav {
+    display: block;
+    position: relative;
+    margin-left: auto;
+  }
+
+  .mobilePublicNav > summary {
+    list-style: none;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--panel);
+  }
+
+  .mobilePublicNav > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobilePublicNav > nav {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 50;
+    width: min(260px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 30px #0003;
+  }
+
+  .mobilePublicNav > nav > button {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .mobilePublicNav > summary:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 3px;
+  }
+
+  .accountPage .accountAccess {
+    margin: 0 auto;
+    padding: 24px 14px;
+    width: 100%;
+  }
+
+  .accountPage .accountForm {
+    padding: 22px 18px;
+    width: 100%;
+    min-width: 0;
+    border-radius: 14px;
+  }
+
+  .accountPage .accountForm h2 {
+    font-size: 27px;
+    line-height: 1.2;
+  }
+
+  .accountPage .accountForm.authCredentials .field {
+    margin-block: 10px;
+    gap: 6px;
+  }
+
+  .accountPage .accountForm.authCredentials .field input {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .authCredentials .accountPassword .accountTextButton {
+    width: 44px;
+    height: 44px;
+    right: 0;
+  }
+
+  .accountPage .accountForm.authCredentials .accountPassword input {
+    padding-right: 52px;
+  }
+
+  .accountPage .accountForm .button.full {
+    min-height: 46px;
+    font-size: 15px;
+  }
+
+  .accountPage .accountSwitch {
+    margin-top: 14px;
+    text-align: center;
+  }
+
+  .authCredentials .accountRecovery {
+    gap: 12px;
+  }
+
+  .accountPage .accountForm .accountNotice {
+    overflow-wrap: anywhere;
+  }
+
+}

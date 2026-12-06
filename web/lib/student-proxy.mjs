@@ -2,7 +2,7 @@
 const railway='https://iqraverse-production-c4667bc0.up.railway.app';
 const hex=/^[a-f0-9]{64}$/;
 const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const routes=[['GET',/^\/api\/v1\/(health|me|capabilities|attempts|attempts\/mock\/recovery)$/],['PATCH',/^\/api\/v1\/me$/],['POST',/^\/api\/v1\/auth\/(register|login|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)$/],['GET',new RegExp('^/api/v1/exams/variants(?:/'+uuid+'/(?:subjects|blueprints))?$','i')],['GET',new RegExp('^/api/v1/learning/(?:topics/'+uuid+'/lessons|lessons/'+uuid+')$','i')],['POST',/^\/api\/v1\/attempts\/(custom|mock)$/],['GET',new RegExp('^/api/v1/attempts/'+uuid+'(?:/result)?$','i')],['PUT',new RegExp('^/api/v1/attempts/'+uuid+'/answers/'+uuid+'$','i')],['POST',new RegExp('^/api/v1/attempts/'+uuid+'/(submit|integrity-events|recover)$','i')],['GET',new RegExp('^/api/v1/progress/'+uuid+'$','i')]];
+const routes=[['GET',/^\/api\/v1\/(health|me|capabilities|attempts|attempts\/mock\/recovery)$/],['PATCH',/^\/api\/v1\/me$/],['POST',/^\/api\/v1\/auth\/(register|login|google|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)$/],['GET',new RegExp('^/api/v1/exams/variants(?:/'+uuid+'/(?:subjects|blueprints))?$','i')],['GET',new RegExp('^/api/v1/learning/(?:topics/'+uuid+'/lessons|lessons/'+uuid+')$','i')],['POST',/^\/api\/v1\/attempts\/(custom|mock)$/],['GET',new RegExp('^/api/v1/attempts/'+uuid+'(?:/result)?$','i')],['PUT',new RegExp('^/api/v1/attempts/'+uuid+'/answers/'+uuid+'$','i')],['POST',new RegExp('^/api/v1/attempts/'+uuid+'/(submit|integrity-events|recover)$','i')],['GET',new RegExp('^/api/v1/progress/'+uuid+'$','i')]];
 const failure=(status,code,message)=>Response.json({code,message},{status,headers:{'Cache-Control':'no-store'}});
 const unavailable=()=>failure(503,'SERVICE_UNAVAILABLE','Student API temporarily unavailable');
 const forbidden=()=>failure(403,'TRANSPORT_DENIED','Request not permitted');
@@ -49,7 +49,7 @@ export async function studentProxy(request,env=process.env,send=fetch){
   const retry=response.headers.get('retry-after');if(retry&&/^\d{1,8}$/.test(retry))out.headers.set('Retry-After',retry);
   const cookies=response.headers.getSetCookie();
   if(cookies.length){
-   if(!['/api/v1/auth/login','/api/v1/auth/refresh','/api/v1/auth/logout'].includes(path)||cookies.length!==1)return unavailable();
+   if(!['/api/v1/auth/login','/api/v1/auth/google','/api/v1/auth/refresh','/api/v1/auth/logout'].includes(path)||cookies.length!==1)return unavailable();
    const c=cookies[0],parts=c.split(';').map(x=>x.trim().toLowerCase());
    if(!/^iqraverse_refresh=(?:[a-f0-9]{64})?$/.test(c.split(';')[0])||!parts.includes('httponly')||!parts.includes('secure')||!parts.includes('samesite=strict')||!parts.includes('path=/api/v1/auth')||parts.some(x=>x.startsWith('domain=')))return unavailable();
    out.headers.append('Set-Cookie',c);

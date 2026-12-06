@@ -1,4 +1,4 @@
-// IqraVerse v3.3 — local same-origin web transport.
+// IqraVerse v3.3 â€” local same-origin web transport.
 export const baseURL = '/api/v1';
 
 export async function request(path, {
@@ -50,6 +50,7 @@ export const api = {
   adminRecords: (token, params) => request(`/admin/nsct/records${query(params)}`, { token }),
   register: ({ displayName, email, password }) => authPost('register', { displayName, email, password }),
   login: ({ email, password }) => authPost('login', { email, password }),
+  googleLogin: idToken => authPost('google', { idToken }),
   verifyEmail: token => authPost('verify-email', { token }),
   verifyEmailOtp: (email, code) => authPost('verify-email', { email, code }),
   forgotPassword: email => authPost('forgot-password', { email }),
@@ -71,7 +72,7 @@ export const api = {
   discoverMockRecovery: token => request('/attempts/mock/recovery', { token, webAuth: true }),
   finalizeMockRecovery: (token, id, password) => request(`/attempts/${enc(id)}/recover`, { token, method: 'POST', body: { action: 'finalize_saved_answers', password }, webAuth: true }),
   answer: (token, id, item, answer) => request(`/attempts/${enc(id)}/answers/${enc(item)}`, { token, method: 'PUT', body: { answer } }),
-  submit: (token, id) => request(`/attempts/${enc(id)}/submit`, { token, method: 'POST' }),
+  submit: (token, id) => request(`/attempts/${enc(id)}/submit`, { token, method: 'POST', body: {} }),
   result: (token, id) => request(`/attempts/${enc(id)}/result`, { token }),
   integrity: (token, id, eventId) => request(`/attempts/${enc(id)}/integrity-events`, { token, method: 'POST', body: { eventId, type: 'screen_away' } }),
   history: (token, params) => request(`/attempts${query(params)}`, { token }),
