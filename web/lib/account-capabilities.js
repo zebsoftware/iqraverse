@@ -1,6 +1,6 @@
 // Interpret only the authenticated server's declared capabilities.
 export function validateCapabilities(value){
- if(!value||['catalog','learning','practice','mock'].some(k=>typeof value[k]!=='boolean')||!['public','team-only','review'].includes(value.registration))throw Error('Invalid backend capability response.');
+ if(!value||['catalog','learning','practice','mock'].some(k=>typeof value[k]!=='boolean')||!['public','team-only','review','google-public'].includes(value.registration))throw Error('Invalid backend capability response.');
  if(!value.catalog&&(value.learning||value.practice||value.mock))throw Error('Inconsistent backend capability response.');
  return {catalog:value.catalog,learning:value.learning,practice:value.practice,mock:value.mock,registration:value.registration};
 }

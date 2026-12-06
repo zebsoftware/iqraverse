@@ -17,3 +17,10 @@ test('profile update is limited to valid name and unchanged account identity',()
 test('capabilities and profile use authenticated same-origin transport',async()=>{
  const original=globalThis.fetch,calls=[];globalThis.fetch=async(url,opts)=>{calls.push({url,opts});return {ok:true,json:async()=>({})};};try{await api.capabilities('access');await api.updateMe('access','New Name');assert.equal(calls[0].url,'/api/v1/capabilities');assert.equal(calls[0].opts.headers.Authorization,'Bearer access');assert.equal(calls[1].url,'/api/v1/me');assert.equal(calls[1].opts.method,'PATCH');assert.equal(calls[1].opts.headers['X-IqraVerse-Csrf'],'1');assert.deepEqual(JSON.parse(calls[1].opts.body),{displayName:'New Name'});assert.equal(calls[1].opts.cache,'no-store');}finally{globalThis.fetch=original;}
 });
+
+test('Google public registration supports published student capabilities',async()=>{
+ const config={catalog:true,learning:true,practice:true,mock:true,registration:'google-public'};
+ assert.deepEqual(validateCapabilities(config),config);
+ assert.deepEqual(await detectCapabilities(async()=>config),{capabilities:config,capabilityState:'ready'});
+ assert.equal(unavailableFeature(config,'practice'),null);
+});
