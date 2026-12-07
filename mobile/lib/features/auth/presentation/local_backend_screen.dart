@@ -1101,6 +1101,8 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
 
   Widget _studentAuth(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final credentials = !_recovering && !_verifying;
     final heading = _recovering ? 'Reset your password' : _verifying ? 'Verify your email' : _register ? 'Create your account' : 'Welcome back';
     void changeMode(bool register, {bool verify = false}) {
       setState(() {
@@ -1172,11 +1174,11 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(toolbarHeight: 40, elevation: 0),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: AutofillGroup(
@@ -1186,7 +1188,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                     Align(
                       alignment: Alignment.center,
                       child: Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
@@ -1194,31 +1196,30 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                         child: Icon(Icons.auto_stories_rounded, size: 36, color: theme.colorScheme.primary),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 14),
                     Text('IqraVerse', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    Text(heading, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 22),
+                    Text(heading, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text(_recovering ? 'Request a reset email, then enter its code and a new password.' : _verifying
                         ? 'Enter the code sent to your email address.'
                         : _register ? 'Start your journey toward exam success.' : 'Sign in to continue your learning journey.',
-                      style: theme.textTheme.bodyMedium),
-                    const SizedBox(height: 28),
+                      textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
+                    const SizedBox(height: 24),
                     if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
-                    if (_message != null) Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(_message!),
-                    ),
-                    if (!_recovering && !_verifying && LocalBackendSession.production) ...[
-                      if (_googleConfigured)
-                        OutlinedButton.icon(onPressed: _busy ? null : _googleLogin,
-                          icon: const Icon(Icons.account_circle_outlined), label: const Text('Continue with Google'))
-                      else
-                        const Text('Google sign-in is not configured in this build.'),
-                      const SizedBox(height: 12),
-                      const Center(child: Text('or continue with email')),
-                      const SizedBox(height: 16),
-                    ],
+                    if (_message != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Semantics(liveRegion: true, child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Icon(Icons.info_outline, size: 20, color: colors.primary),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(_message!)),
+                          ]),
+                        )),
+                      ),
                     if (_register && !_verifying) ...[
                       TextField(controller: _name, enabled: !_busy,
                         autofillHints: const [AutofillHints.name],
@@ -1248,9 +1249,43 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                             tooltip: _hidePassword ? 'Show password' : 'Hide password',
                             onPressed: () => setState(() => _hidePassword = !_hidePassword),
                             icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined)))),
-                    const SizedBox(height: 24),
-                    FilledButton(onPressed: _busy ? null : submit,
-                      child: Text(_recovering ? 'Reset password' : _verifying ? 'Verify email' : _register ? 'Create account' : 'Sign in')),
+                    if (!_register && credentials)
+                      Align(alignment: Alignment.centerRight, child: TextButton(
+                        onPressed: _busy ? null : () => setState(() { _recovering = true; _message = null; _password.clear(); }),
+                        child: const Text('Forgot password?'),
+                      ))
+                    else const SizedBox(height: 20),
+                    FilledButton(
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                      onPressed: _busy ? null : submit,
+                      child: Text(_busy ? 'Please wait…' : _recovering ? 'Reset password' : _verifying ? 'Verify email' : _register ? 'Create account' : 'Sign in')),
+                    if (credentials && LocalBackendSession.production) ...[
+                      const SizedBox(height: 22),
+                      Row(children: [
+                        Expanded(child: Divider(color: colors.outlineVariant)),
+                        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or continue with', style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant))),
+                        Expanded(child: Divider(color: colors.outlineVariant)),
+                      ]),
+                      const SizedBox(height: 14),
+                      if (_googleConfigured)
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF1F1F1F),
+                            side: const BorderSide(color: Color(0xFF747775)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: _busy ? null : _googleLogin,
+                          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            SizedBox(width: 22, height: 22, child: CustomPaint(painter: _GoogleMarkPainter())),
+                            SizedBox(width: 12),
+                            Flexible(child: Text('Continue with Google')),
+                          ]),
+                        )
+                      else
+                        const Text('Google sign-in is not configured in this build.', textAlign: TextAlign.center),
+                    ],
                     if (_recovering)
                       TextButton(onPressed: _busy ? null : () => _run(() async {
                         await session.requestPasswordReset(_email.text);
@@ -1263,9 +1298,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                         _resendAt = DateTime.now().add(const Duration(seconds: 60));
                         if (mounted) setState(() => _message = 'If eligible, a new code will be sent. Check your inbox and spam folder.');
                       }), child: const Text('Resend code')),
-                    if (!_register && !_verifying && !_recovering)
-                      TextButton(onPressed: _busy ? null : () => setState(() { _recovering = true; _message = null; _password.clear(); }), child: const Text('Forgot password?')),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     TextButton(onPressed: _busy ? null : () => changeMode(!_register && !_verifying && !_recovering),
                       child: Text(_register || _verifying || _recovering ? 'Back to sign in' : 'New here? Create an account')),
                   ],
@@ -1473,4 +1506,25 @@ class _CourseProgressScreenState extends State<_CourseProgressScreen> {
       },
     )),
   );
+}
+
+class _GoogleMarkPainter extends CustomPainter {
+  const _GoogleMarkPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 48, size.height / 48);
+    final paint = Paint()..style = PaintingStyle.fill;
+    void part(Color color, Path path) {
+      paint.color = color;
+      canvas.drawPath(path, paint);
+    }
+    part(const Color(0xFF4285F4), Path()..moveTo(43.6,24.5)..cubicTo(43.6,23.1,43.5,21.7,43.2,20.3)..lineTo(24,20.3)..lineTo(24,28.3)..lineTo(35,28.3)..cubicTo(34.4,31,33,33,30.9,34.5)..lineTo(30.9,39.7)..lineTo(37.6,39.7)..cubicTo(41.5,36.1,43.6,30.8,43.6,24.5)..close());
+    part(const Color(0xFF34A853), Path()..moveTo(24,44)..cubicTo(29.5,44,34.1,42.2,37.6,39.1)..lineTo(30.9,33.9)..cubicTo(29,35.2,26.7,36,24,36)..cubicTo(18.6,36,14,32.4,12.5,27.5)..lineTo(5.6,27.5)..lineTo(5.6,32.9)..cubicTo(9,39.5,15.9,44,24,44)..close());
+    part(const Color(0xFFFBBC05), Path()..moveTo(12.5,27.5)..cubicTo(11.7,25.2,11.7,22.8,12.5,20.5)..lineTo(12.5,15.1)..lineTo(5.6,15.1)..cubicTo(3.5,19.6,3.5,28.4,5.6,32.9)..close());
+    part(const Color(0xFFEA4335), Path()..moveTo(24,12)..cubicTo(27,12,29.7,13.1,31.8,15.1)..lineTo(37.7,9.2)..cubicTo(34.2,5.9,29.5,4,24,4)..cubicTo(15.9,4,9,8.5,5.6,15.1)..lineTo(12.5,20.5)..cubicTo(14,15.6,18.6,12,24,12)..close());
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _GoogleMarkPainter oldDelegate) => false;
 }
