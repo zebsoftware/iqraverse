@@ -1,6 +1,16 @@
 package com.iqraverse.iqraverse
 
 import android.os.SystemClock
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import java.util.concurrent.Executor
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -13,6 +23,11 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "iqraverse/google_auth")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "signIn") googleSignIn(call.arguments as? String, result)
+                else result.notImplemented()
+            }
         secureChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "iqraverse/secure_window")
         secureChannel?.setMethodCallHandler { call, result ->
             if (call.method != "setSecure") {
@@ -29,6 +44,41 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
             }
+        }
+    }
+
+    private fun googleSignIn(clientId: String?, result: MethodChannel.Result) {
+        if (clientId.isNullOrBlank() || secureEnabled) {
+            result.error("GOOGLE_UNAVAILABLE", "Google sign-in is unavailable", null)
+            return
+        }
+        try {
+            val option = GetSignInWithGoogleOption.Builder(clientId).build()
+            val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+            CredentialManager.create(this).getCredentialAsync(
+                this, request, null, Executor { command -> runOnUiThread(command) },
+                object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                    override fun onResult(response: GetCredentialResponse) {
+                        try {
+                            val credential = response.credential
+                            if (credential is CustomCredential &&
+                                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                result.success(GoogleIdTokenCredential.createFrom(credential.data).idToken)
+                            } else {
+                                result.error("GOOGLE_UNAVAILABLE", "Unexpected Google credential", null)
+                            }
+                        } catch (_: Exception) {
+                            result.error("GOOGLE_UNAVAILABLE", "Unable to read Google credential", null)
+                        }
+                    }
+                    override fun onError(e: GetCredentialException) {
+                        if (e is GetCredentialCancellationException) result.success(null)
+                        else result.error("GOOGLE_UNAVAILABLE", "Check Google account and Android OAuth configuration", null)
+                    }
+                }
+            )
+        } catch (_: Exception) {
+            result.error("GOOGLE_UNAVAILABLE", "Unable to start Google sign-in", null)
         }
     }
 

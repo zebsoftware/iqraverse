@@ -112,6 +112,29 @@ class LocalBackendSession {
     await _accept(response.data);
   }
 
+  Future<void> googleLogin(String idToken, {String? password}) async {
+    _check();
+    final response = await client.post<Map<String, dynamic>>(
+      'auth/google', options: _native,
+      data: {'idToken': idToken, if (password != null) 'password': password},
+    );
+    await _accept(response.data);
+  }
+
+  Future<String?> readExamPreference() async {
+    final id = user?['id'];
+    if (id == null) return null;
+    try { return await _storage.read(key: '$_key.exam.$id'); }
+    catch (_) { return null; }
+  }
+
+  Future<void> writeExamPreference(String exam) async {
+    final id = user?['id'];
+    if (id == null) return;
+    try { await _storage.write(key: '$_key.exam.$id', value: exam); }
+    catch (_) { /* Preference remains available in the current session. */ }
+  }
+
   Future<void> _accept(Map<String, dynamic>? data) async {
     final access = data?['accessToken'];
     final refresh = data?['refreshToken'];
