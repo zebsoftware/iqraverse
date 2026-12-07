@@ -116,7 +116,7 @@ class LocalBackendSession {
     _check();
     final response = await client.post<Map<String, dynamic>>(
       'auth/google', options: _native,
-      data: {'idToken': idToken, if (password != null) 'password': password},
+      data: {'idToken': idToken, 'password': ?password},
     );
     await _accept(response.data);
   }
