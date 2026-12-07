@@ -39,6 +39,17 @@ jobs:
         continue-on-error: true
       - run: flutter analyze
       - run: flutter test --reporter expanded
+      - name: Verify Google OAuth public configuration
+        env:
+          IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          value = os.environ.get('IQRA_GOOGLE_CLIENT_ID', '')
+          if not re.fullmatch(r'[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com', value):
+              raise SystemExit('Missing or invalid IQRA_GOOGLE_CLIENT_ID repository variable')
+          print('Google OAuth public client ID is configured.')
+          PY
       - name: Build universal Android release APK
         env:
           IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
