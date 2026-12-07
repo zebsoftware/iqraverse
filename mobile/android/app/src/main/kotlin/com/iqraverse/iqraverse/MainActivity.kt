@@ -72,8 +72,11 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     override fun onError(e: GetCredentialException) {
-                        if (e is GetCredentialCancellationException) result.success(null)
-                        else result.error("GOOGLE_UNAVAILABLE", "Check Google account and Android OAuth configuration", null)
+                        if (e is GetCredentialCancellationException) {
+                            result.error("GOOGLE_CANCELLED", "Google credential request ended without a token", null)
+                        } else {
+                            result.error("GOOGLE_PROVIDER_ERROR", "Google credential provider failed", e.javaClass.simpleName)
+                        }
                     }
                 }
             )

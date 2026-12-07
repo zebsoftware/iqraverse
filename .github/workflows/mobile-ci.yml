@@ -55,6 +55,11 @@ jobs:
           IQRA_GOOGLE_CLIENT_ID: ${{ vars.IQRA_GOOGLE_CLIENT_ID }}
         run: |
           flutter build apk --release --target-platform=android-arm,android-arm64,android-x64 --dart-define=IQRA_PRODUCTION_BACKEND=true --dart-define=IQRA_GOOGLE_CLIENT_ID="$IQRA_GOOGLE_CLIENT_ID"
+      - name: Report APK signing certificate
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
       - name: Verify universal APK size
         run: python3 -c "from pathlib import Path; p=Path('build/app/outputs/flutter-apk/app-release.apk'); print(p.stat().st_size); assert p.stat().st_size <= 65000000"
       - uses: actions/upload-artifact@v4

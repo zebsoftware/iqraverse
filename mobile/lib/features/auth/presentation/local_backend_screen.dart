@@ -44,7 +44,11 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   Future<void> _googleLogin() => _run(() async {
     try {
       final token = await _google.invokeMethod<String>('signIn', _googleClientId);
-      if (token == null || !mounted) return;
+      if (!mounted) return;
+      if (token == null || token.isEmpty) {
+        setState(() => _message = 'Google did not return an ID token. Check Android OAuth registration and retry.');
+        return;
+      }
       try {
         await session.googleLogin(token);
       } on DioException catch (error) {
@@ -71,8 +75,22 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       _password.clear();
       setState(() {});
       await _load(useSessionUser: true);
-    } on PlatformException catch (_) {
-      if (mounted) setState(() => _message = 'Google sign-in could not start. Check your Google account and Android OAuth configuration.');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      final detail = error.details;
+      final type = detail is String && RegExp(r'^[A-Za-z0-9_]{1,80}$').hasMatch(detail) ? ' ($detail)' : '';
+      setState(() => _message = error.code == 'GOOGLE_CANCELLED'
+          ? 'Google sign-in ended without a credential. If you selected an account, check the Android OAuth package and SHA-1 certificate.'
+          : 'Google credential request failed$type. Check Google Play services and Android OAuth configuration.');
+    } on DioException catch (error) {
+      if (!mounted) return;
+      final status = error.response?.statusCode;
+      final body = error.response?.data;
+      final rawCode = body is Map ? body['code'] : null;
+      final code = rawCode is String && RegExp(r'^[A-Z_]{1,60}$').hasMatch(rawCode) ? rawCode : 'REQUEST_FAILED';
+      setState(() => _message = status == null
+          ? 'Google credential received, but the server could not be reached.'
+          : 'Google credential received; server rejected the request ($status / $code).');
     }
   });
   final _email = TextEditingController();
