@@ -1,5 +1,6 @@
 import { fail, uuid, withOwner, resultDto } from './practice-persistence.mjs';
 import { topicPerformance } from './analytics-core.mjs';
+import { provisionalProgress } from './provisional-analytics.mjs';
 const modes = ['practice','mock','course'];
 function scope(variantId, query, history = false) {
   if (!query || typeof query !== 'object' || Array.isArray(query) || !uuid(variantId) || (query.syllabusVersionId !== undefined && !uuid(query.syllabusVersionId))) fail('VALIDATION_ERROR','Invalid variant or syllabus ID');
@@ -63,6 +64,10 @@ export function getProgress(prisma,auth,variantId,query={}) {
         AND ((${q.mode}='all' AND a.mode::text IN ('practice','mock')) OR a.mode::text=${q.mode})
         AND (a.mode::text='course' OR q.scope::text='platform')
       ORDER BY i.topic_id,i.question_id,a.submitted_at DESC,ans.saved_at DESC,i.id DESC`;
-    return {variantId:q.variantId,syllabusVersionId,mode:q.mode,topics:topicPerformance(topics,rows)};
+    const verified = topicPerformance(topics,rows);
+    const provisional = await provisionalProgress(tx,userId,q.variantId,syllabusVersionId,q.mode,topics);
+    // Preserve the existing approved classification; draft-bank evidence is separate.
+    const resultTopics = provisional ? verified.map(t => ({...t,provisional:provisional.get(t.topicId)})) : verified;
+    return {variantId:q.variantId,syllabusVersionId,mode:q.mode,topics:resultTopics};
   });
 }
