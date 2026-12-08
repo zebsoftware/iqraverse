@@ -1,5 +1,7 @@
 // Build a view of the selected syllabus; never infer mastery from assessment coverage.
 // Keep search, original topic numbering and assessment coverage derived from scoped data.
+import { topicAttempted } from './performance.js';
+
 export function syllabusView(subjects, query, preferredSubject, variant, progress) {
   const q = query.trim().toLowerCase();
   const matches = (value) =>
@@ -28,7 +30,7 @@ export function syllabusView(subjects, query, preferredSubject, variant, progres
         Number.isInteger(row.distinctAnswered) &&
         row.distinctAnswered >= 0
       )
-        records.set(row.topicId, row.distinctAnswered);
+        records.set(row.topicId, topicAttempted(row) ? Math.max(1, row.distinctAnswered) : 0);
     }
   }
   const assessed = [...records.values()].filter((n) => n > 0).length;

@@ -380,7 +380,7 @@ export function StudyWelcome({
     topics = active ? subjects.reduce((n, s) => n + s.topics.length, 0) : null,
     assessed =
       active && Array.isArray(progress?.topics)
-        ? new Set(progress.topics.filter((t) => t.distinctAnswered > 0).map((t) => t.topicId)).size
+        ? new Set(progress.topics.filter((t) => t.distinctAnswered > 0 || t.provisional?.distinctAnswered > 0).map((t) => t.topicId)).size
         : null,
     coverage =
       topics > 0 && assessed !== null ? Math.min(100, Math.round((100 * assessed) / topics)) : null;
@@ -458,7 +458,7 @@ export function StudyWelcome({
           detail={
             coverage === null
               ? 'Assessment data unavailable'
-              : `${assessed} of ${topics} topics assessed (${progress.mode})`
+              : `${assessed} of ${topics} topics attempted (${progress.mode})`
           }
           coverage={coverage}
           icon="chart"
@@ -478,14 +478,14 @@ export function StudyWelcome({
               {coverage === null
                 ? 'Start your preparation'
                 : assessed < topics
-                  ? 'Explore unassessed topics'
+                  ? 'Explore unattempted topics'
                   : 'Review your performance'}
             </h3>
             <p>
               {coverage === null
                 ? 'Complete a practice quiz to start tracking your performance.'
                 : assessed < topics
-                  ? `You have assessed ${assessed} of ${topics} syllabus topics in ${progress.mode} mode. Continue practising to identify areas for improvement.`
+                  ? `You have attempted ${assessed} of ${topics} syllabus topics in ${progress.mode} mode. Continue practising to identify areas for improvement.`
                   : 'Review your results and revisit topics that need more practice.'}
             </p>
           </div>

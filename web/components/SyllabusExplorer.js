@@ -99,7 +99,7 @@ export default function SyllabusExplorer({
               ? busy
                 ? 'Loading assessment data'
                 : 'Assessment data unavailable'
-              : `${assessed} of ${total} topics assessed (${mode.toLowerCase()})`
+              : `${assessed} of ${total} topics attempted (${mode.toLowerCase()})`
           }
           coverage={coverage}
         />
@@ -220,7 +220,7 @@ export default function SyllabusExplorer({
             <div className="syTopicLabels" aria-hidden="true">
               <span>#</span>
               <span>Topic</span>
-              <span>Assessment status</span>
+              <span>Activity status</span>
               <span>Actions</span>
             </div>
             {current.rows.length === 0 && <p>No topics available in this subject.</p>}
@@ -235,7 +235,7 @@ export default function SyllabusExplorer({
                     <span aria-hidden="true">
                       {done ? '✓' : answered === undefined ? '—' : '○'}
                     </span>
-                    {done ? 'Assessed' : answered === undefined ? 'Unavailable' : 'Not assessed'}
+                    {done ? 'Attempted' : answered === undefined ? 'Unavailable' : 'Not attempted'}
                   </span>
                   <div className="syTopicActions">
                     <button

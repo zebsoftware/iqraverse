@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { Glyph } from './Presentation.js';
-import { topicStatus } from '../lib/performance.js';
+import { topicStatus, topicAttempted } from '../lib/performance.js';
 
 // Round only the displayed value; never change backend classifications.
 export const percent = (n) => (!Number.isFinite(n) ? '\u2014' : `${Math.round(n * 10) / 10}%`);
@@ -87,7 +87,7 @@ export function summarizeTopics(topics) {
     onTrack: topics.filter((t) => t.status === 'not_weak').length,
     unassessed: topics.filter((t) => t.status === 'unassessed').length,
     insufficient: topics.filter((t) => t.status === 'insufficient').length,
-    attempted: topics.filter((t) => t.distinctAnswered > 0).length,
+    attempted: topics.filter(topicAttempted).length,
   };
 }
 
@@ -169,7 +169,7 @@ function SubjectCard({ group: g, onPractice, busy, initiallyOpen }) {
         <div className="topicStudioCoverage">
           <div>
             <strong>{percent(g.average)}</strong>
-            <small>{g.average == null ? 'No graded answers' : 'Average accuracy'}</small>
+            <small>{g.average == null ? 'No verified answers' : 'Verified average accuracy'}</small>
           </div>
           {g.average != null && (
             <span
@@ -208,18 +208,26 @@ function SubjectCard({ group: g, onPractice, busy, initiallyOpen }) {
             <div className="topicStudioTopicName">
               <b>{t.topicName}</b>
               <small>
-                {t.distinctAnswered} distinct {t.distinctAnswered === 1 ? 'answer' : 'answers'}
+                {t.distinctAnswered} verified {t.distinctAnswered === 1 ? 'answer' : 'answers'}
+                {t.provisional?.distinctAnswered > 0 && (
+                  <> · {t.provisional.distinctAnswered} provisional</>
+                )}
               </small>
             </div>
             <div className="topicStudioAccuracy">
               <b>{percent(t.accuracy)}</b>
+              {t.provisional?.distinctAnswered > 0 && (
+                <small>Provisional: {percent(t.provisional.accuracy)}</small>
+              )}
               {t.accuracy != null && (
                 <span className={'topicStudioTrack ' + t.status}>
                   <i style={{ width: `${t.accuracy}%` }} />
                 </span>
               )}
             </div>
-            <span className={'topicStudioStatus ' + t.status}>{statusLabel[t.status]}</span>
+            <span className={'topicStudioStatus ' + t.status}>{t.status === 'unassessed' && t.provisional?.distinctAnswered > 0
+                ? 'Attempted · unverified'
+                : statusLabel[t.status]}</span>
             <PracticeButton
               subject={g.id === 'other' ? null : g.id}
               topic={t.topicId}
@@ -350,7 +358,8 @@ function AssessmentHelp() {
               {'\u00D7'}
             </button>
           </div>
-          <p>At least 3 distinct graded answers are required for classification.</p>
+          <p>At least 3 distinct verified graded answers are required for classification.</p>
+          <p>Provisional answers count towards activity, but provisional accuracy is not verified proficiency.</p>
           <p>
             <b className="topicStudioHelpWeak">Needs revision:</b> accuracy below 60%.
           </p>
@@ -361,7 +370,7 @@ function AssessmentHelp() {
             <b>More answers needed:</b> 1 or 2 distinct graded answers.
           </p>
           <p>
-            <b>Not assessed:</b> no graded answers yet.
+            <b>Not assessed:</b> no verified graded answers yet.
           </p>
           <p>
             Accuracy uses the latest eligible graded answer per distinct question. Subject averages
@@ -447,9 +456,9 @@ export default function TopicStudio({
               />
               <Metric
                 icon="layers"
-                label="Assessed topics"
+                label="Verified assessed topics"
                 value={stats.assessed}
-                detail="3+ distinct answers"
+                detail="3+ verified distinct answers"
               />
               <Metric
                 icon="chart"
@@ -461,7 +470,7 @@ export default function TopicStudio({
                 icon="book"
                 label="Not assessed"
                 value={stats.unassessed}
-                detail="No graded answers"
+                detail="No verified graded answers"
               />
             </div>
             {stats.insufficient > 0 && (

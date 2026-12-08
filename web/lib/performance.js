@@ -34,6 +34,12 @@ export function scopedHistory(response, variant, mode) {
     throw Error('History response does not match the selected exam, edition or mode.');
   return response;
 }
+// Provisional activity is optional and must never replace verified classification.
+export const validProvisional = (p) =>
+  p != null && Number.isInteger(p.distinctAnswered) && p.distinctAnswered >= 0 &&
+  (p.distinctAnswered === 0 ? p.accuracy === null : number(p.accuracy) && p.accuracy <= 100);
+export const topicAttempted = (t) =>
+  t.distinctAnswered > 0 || (validProvisional(t.provisional) && t.provisional.distinctAnswered > 0);
 // Validate the analytics response before displaying topic performance.
 export function scopedProgress(p, variant, mode) {
   if (
@@ -50,7 +56,8 @@ export function scopedProgress(p, variant, mode) {
         !['weak', 'not_weak', 'insufficient', 'unassessed'].includes(t.status) ||
         !Number.isInteger(t.distinctAnswered) ||
         t.distinctAnswered < 0 ||
-        !(t.accuracy === null || (number(t.accuracy) && t.accuracy <= 100))
+        !(t.accuracy === null || (number(t.accuracy) && t.accuracy <= 100)) ||
+        (t.provisional !== undefined && !validProvisional(t.provisional))
     )
   )
     throw Error('Invalid topic performance response.');

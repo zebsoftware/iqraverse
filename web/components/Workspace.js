@@ -484,7 +484,7 @@ export default class Workspace extends React.Component {
       this.state.variant &&
       !unavailableFeature(this.state.capabilities, 'progress')
     )
-      await this.loadProgress();
+      await this.loadProgress(route === '/student/progress' ? this.state.progressMode : 'all');
     if (route === '/assessment' && this.state.variant) {
       let id;
       try {
