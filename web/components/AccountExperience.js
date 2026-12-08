@@ -97,7 +97,91 @@ export function AccountAccess({googleLogin,page,busy,showPassword,togglePassword
  </section><section className={credentials?"panel accountForm authCredentials":"panel accountForm"}><div className="eyebrow">{registering?'Get started':page==='login'?'Account access':'Account support'}</div><h2>{title}</h2><p>{registering?'Create your student account to start preparing.':page==='login'?'Sign in to access your study workspace.':'Manage access to your IqraVerse account.'}</p>{notice&&<p className="accountNotice note" role="status">{notice}</p>}{credentials?<><GoogleSignIn busy={busy} onCredential={googleLogin}/><div className="accountDivider"><span/>{registering?'or create an account with email':'or continue with email'}<span/></div><form key={page} onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget));}}>{registering&&<label className="field"><span className="registerLabel"><AccountFieldIcon name="user"/>Full name</span><input name="name" placeholder="Your full name" required maxLength={80} autoComplete="name" disabled={busy}/></label>}<label className="field"><span className="registerLabel"><AccountFieldIcon name="mail"/>Email address</span><input name="email" type="email" required maxLength={254} placeholder="you@example.com" autoComplete="email" disabled={busy}/></label><div className="field"><label htmlFor="account-password" className="registerLabel"><AccountFieldIcon name="lock"/>Password</label><div className="accountPassword"><input id="account-password" name="password" type={showPassword?'text':'password'} required minLength={8} maxLength={1024} autoComplete={registering?'new-password':'current-password'} placeholder={registering?'At least 8 characters':'Enter your password'} disabled={busy}/><button type="button" className="accountTextButton" onClick={togglePassword} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword}><AccountFieldIcon name={showPassword?'eyeOff':'eye'}/></button></div></div>{!registering&&<div className="accountRecovery"><button className="accountTextButton" type="button" disabled={busy} onClick={()=>navigate('/recovery')}>Forgot password?</button> <button className="accountTextButton" type="button" disabled={busy} onClick={()=>navigate('/verify')}>Verify email</button></div>}<button type="submit" className="button full" disabled={busy}>{busy?'Please wait…':registering?'Create student account':'Sign in'}</button></form><div className="accountSwitch">{registering?'Already have an account?':'New to IqraVerse?'} <button type="button" className="accountTextButton" disabled={busy} onClick={()=>navigate(registering?'/login':'/register')}>{registering?'Sign in':'Create an account'}</button></div></>:page==='verify'?<OtpVerification busy={busy} navigate={navigate}/>:<PasswordRecovery busy={busy} navigate={navigate}/>}</section></main>;
 }
 
-export function StudentProfile({user,examName,busy,navigate,signOut,changePassword,canEditName,saveName}){
- const roles=roleNames(user.roles),resetEnabled=process.env.NEXT_PUBLIC_IQRAVERSE_OTP_AUTH_ENABLED==='1';
- return <div className="newProfile"><section className="panel newIdentity"><span className="newAvatar large" aria-hidden="true">{initials(user.displayName)}</span><div><h2>{user.displayName}</h2><p>{user.email}</p><span className="tag">{roles.join(', ')||'Account'}</span></div></section><section className="panel newProfileSection"><h3>Personal information</h3><form key={user.displayName} onSubmit={e=>{e.preventDefault();if(canEditName&&!busy)saveName(new FormData(e.currentTarget).get('displayName'));}}><label className="field"><span>Full name</span><input name="displayName" defaultValue={user.displayName} required maxLength={200} autoComplete="name" disabled={busy||!canEditName}/></label><small>Email and account role are managed by the server.</small>{!canEditName&&<p className="note">Name editing requires the updated account service.</p>}<button type="submit" className="button secondary" disabled={busy||!canEditName}>Save name</button></form></section><section className="panel newProfileSection"><h3>Learning preferences</h3><div className="settingRow"><div><strong>Selected examination</strong><small>{examName||'Choose an exam'}</small></div><button type="button" className="button secondary" disabled={busy} onClick={()=>navigate('/student/select')}>Change exam</button></div></section><Appearance/><section className="panel newProfileSection"><h3>Account &amp; security</h3><details className="profilePassword"><summary>Change password</summary><p>Reset your password using the secure token sent to your account email. You will be signed out before starting the reset.</p>{!resetEnabled&&<small>Email password recovery is not enabled on this connection yet.</small>}<button type="button" className="button secondary" disabled={busy||!resetEnabled} onClick={changePassword}>Sign out and change password</button></details><div className="settingRow"><div><strong>Sign out</strong><small>End your current session.</small></div><button type="button" className="button secondary" disabled={busy} onClick={signOut}>Sign out</button></div></section></div>;
+// Student profile: use the existing authenticated account actions.
+// Student profile: display the account data and reuse the authenticated actions.
+// Reset the editable form when the saved account identity changes.
+export function StudentProfile(props) {
+  const formKey = JSON.stringify([props.user.id, props.user.displayName]);
+  return <StudentProfileForm key={formKey} {...props}/>;
+}
+
+function StudentProfileForm({user, examName, busy, navigate, signOut, changePassword, canEditName, saveName}) {
+  const roles = roleNames(user.roles);
+  const resetEnabled = process.env.NEXT_PUBLIC_IQRAVERSE_OTP_AUTH_ENABLED === '1';
+  const recoveryAvailable = resetEnabled && user.passwordEnabled !== false;
+  const [recoveryOpen, setRecoveryOpen] = React.useState(false);
+  const [draft, setDraft] = React.useState(user.displayName || '');
+
+  const changed = draft.trim() !== (user.displayName || '');
+  return (
+    <div className="profileStudio profileStudioReference profileStudioCompact">
+      <div className="profileCompactTop">
+        <section className="panel profileStudioPanel profileStudioPersonal">
+          <h3><ProfileStudioIcon name="user"/> Personal information</h3>
+          <div className="profileReferencePersonal">
+            <div className="profileReferenceAvatar">
+              <span className="newAvatar large" aria-label="Account initials">{initials(user.displayName)}</span>
+            </div>
+            <form onSubmit={e => {
+              e.preventDefault();
+              if (canEditName && !busy && changed && draft.trim()) saveName(draft.trim());
+            }}>
+              <label className="field"><span>Full name</span>
+                <input name="displayName" value={draft} onChange={e => setDraft(e.target.value)} required maxLength={200} autoComplete="name" disabled={busy || !canEditName}/>
+              </label>
+              <label className="field"><span>Email address</span>
+                <span className="profileStudioReadonly"><input type="email" value={user.email || ''} readOnly autoComplete="email"/><ProfileStudioIcon name="lock"/></span>
+              </label>
+              {!canEditName && <p className="profileStudioHint" role="status">Name editing is unavailable on this connection.</p>}
+              <button type="submit" className="button profileStudioSave" disabled={busy || !canEditName || !changed || !draft.trim()}>Save changes</button>
+            </form>
+          </div>
+        </section>
+        <section className="panel profileStudioPanel profileReferenceOverview">
+          <h3><ProfileStudioIcon name="user"/> Account overview</h3>
+          <div className="profileReferenceInfo"><span className="profileReferenceIcon"><ProfileStudioIcon name="user"/></span><div><strong>{roles.join(', ') || 'Account'}</strong><small>Account role</small></div></div>
+        </section>
+        <section className="panel profileStudioPanel profileCompactLearning">
+          <h3><ProfileStudioIcon name="cap"/> Learning preferences</h3>
+          <div className="profileReferencePreference">
+            <span className="profileReferenceIcon"><ProfileStudioIcon name="cap"/></span>
+            <div><strong>Selected examination</strong><small>{examName || 'Choose an exam'}</small></div>
+            <button type="button" className="button secondary profileStudioOutline" disabled={busy} onClick={() => navigate('/student/select')}>Change exam</button>
+          </div>
+        </section>
+      </div>
+      <div className="panel profileCompactBottom">
+        <div className="profileStudioAppearance"><Appearance/></div>
+      <section className="profileStudioPanel profileReferenceSecurity">
+        <h3><ProfileStudioIcon name="shield"/> Security</h3>
+        <div className="profileReferenceSecurityRow">
+          <div className="profileReferencePassword">
+            <span className="profileReferenceIcon"><ProfileStudioIcon name="lock"/></span>
+            <div><strong>Password</strong><small>For email/password accounts</small></div>
+            <button type="button" className="button secondary profileStudioOutline" aria-expanded={recoveryOpen} aria-controls="profile-recovery-info" disabled={busy} onClick={() => setRecoveryOpen(v => !v)}><ProfileStudioIcon name="key"/> Change password</button>
+          </div>
+          <div className="profileStudioSignOut"><button type="button" className="button secondary" disabled={busy} onClick={() => signOut()}><ProfileStudioIcon name="logout"/> Sign out</button></div>
+        </div>
+        {recoveryOpen && <div id="profile-recovery-info" className="profileReferenceRecovery">
+          <p>Reset your IqraVerse password by email. You will be signed out first. Google-only accounts use their Google account to sign in.</p>
+          {!recoveryAvailable && <p className="profileStudioHint">Password recovery is unavailable for this account or connection.</p>}
+          <button type="button" className="button secondary profileStudioOutline" disabled={busy || !recoveryAvailable} onClick={changePassword}>Sign out and reset password</button>
+        </div>}
+      </section>
+      </div>
+    </div>
+  );
+}
+
+// Local decorative icons; the global header and Appearance component stay unchanged.
+function ProfileStudioIcon({name}) {
+  const shapes = {
+    user: <><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
+    lock: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></>,
+    cap: <><path d="m2 8 10-5 10 5-10 5-10-5ZM6 11v6c4 3 8 3 12 0v-6m4-3v7"/></>,
+    shield: <><path d="m12 2 8 4v6c0 5-5 8-8 10-3-2-8-5-8-10V6l8-4Z"/><path d="m8 12 3 3 5-6"/></>,
+    key: <><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-3-3 3-3m-6 0 3-3"/></>,
+    logout: <><path d="M10 4H4v16h6m5-13 5 5-5 5m-7-5h12"/></>,
+  };
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[name]}</svg>;
 }

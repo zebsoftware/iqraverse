@@ -13,5 +13,115 @@ const navItems=[['Overview','/student'],['Syllabus','/student/exams'],['Learning
 function useDismiss(ref){React.useEffect(()=>{const close=e=>{if(ref.current?.open&&!ref.current.contains(e.target))ref.current.open=false;};const key=e=>{if(e.key==='Escape'&&ref.current?.open){ref.current.open=false;ref.current.querySelector('summary')?.focus();}};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key);};},[ref]);}
 export function StudentNav({route,go,busy,locked,code}){const ref=React.useRef(null);useDismiss(ref);if(!code||route==='/student/select'||route==='/assessment'||locked)return null;const items=[...navItems,['Results & history','/student/results'],['Topic performance','/student/progress'],['Courses','/student/courses']];return <><nav className="studentTopNav premiumDesktopNav" aria-label="Learning navigation">{navItems.map(([name,path])=><button type="button" key={path} aria-current={route===path?'page':undefined} disabled={busy} onClick={()=>go(path)}>{name}</button>)}<details className="navDropdown" key={route}><summary className={['/student/results','/student/progress'].includes(route)?'current':''}>Performance <Glyph name="chevron" size={14}/></summary><div className="navMenu">{items.slice(5,7).map(([name,path])=><button key={path} disabled={busy} onClick={e=>{e.currentTarget.closest('details').open=false;go(path);}}>{name}</button>)}</div></details><button type="button" aria-current={route==='/student/courses'?'page':undefined} disabled={busy} onClick={()=>go('/student/courses')}>Courses</button></nav><details className="navDropdown premiumMobileNav" ref={ref}><summary aria-label="Open learning navigation"><Glyph name="menu" size={23}/><span>Menu</span></summary><div className="navMenu">{items.map(([name,path])=><button type="button" key={path} aria-current={route===path?'page':undefined} disabled={busy} onClick={()=>{ref.current.open=false;go(path);}}>{name}</button>)}</div></details></>;}
 export function ProfileMenu({user,go,signOut,busy,locked}){const ref=React.useRef(null);useDismiss(ref);const initials=String(user.displayName||'Student').trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()).join('')||'S';const nav=path=>{ref.current.open=false;go(path);};return <details className="navDropdown accountDropdown" ref={ref}><summary aria-label="Account menu"><span className="newAvatar">{initials}</span><Glyph name="chevron" size={15}/></summary><div className="navMenu premiumAccountMenu"><div className="accountMenuIdentity"><span className="newAvatar large">{initials}</span><div><strong>{user.displayName}</strong><small>{user.email}</small><span className="tag">Student</span></div></div><div className="accountMenuLinks"><button disabled={busy||locked} onClick={()=>nav('/student/profile')}><Glyph name="user"/> My profile</button><button disabled={busy||locked} onClick={()=>nav('/student/profile')}><Glyph name="lock"/> Change password</button><button disabled={busy||locked} onClick={()=>nav('/roadmap')}><Glyph name="roadmap"/> Product roadmap</button><button disabled={busy||locked} onClick={()=>{ref.current.open=false;signOut();}}><Glyph name="logout"/> Sign out</button></div><Appearance compact/></div></details>;}
-function Stat({label,value,detail,icon,onClick}){return <button className="panel premiumStat" type="button" onClick={onClick}><span className={'premiumGlyph '+(icon==='book'?'coral':'')}><Glyph name={icon} size={25}/></span><span className="premiumStatText"><b>{label}</b><strong>{value}</strong><small>{detail}</small></span></button>;}
-export function StudyWelcome({user,code,name,variant,subjects,go,history=[],historyLoaded=false,historyError='',historyMode='practice',progress}){const active=Boolean(variant),topics=active?subjects.reduce((n,s)=>n+s.topics.length,0):null,assessed=active&&Array.isArray(progress?.topics)?new Set(progress.topics.filter(t=>t.distinctAnswered>0).map(t=>t.topicId)).size:null,coverage=topics>0&&assessed!==null?Math.min(100,Math.round(100*assessed/topics)):null;const activity=historyLoaded&&!historyError?[...history].sort((a,b)=>Date.parse(b.submittedAt)-Date.parse(a.submittedAt)).slice(0,3):[];return <><div className="premiumGreeting"><span className="eyebrow">Student dashboard</span><h1>Welcome back, <em>{user.displayName||'Student'}.</em></h1><p>Continue your {code} preparation and track your progress.</p></div><section className="studyWelcome premiumHero"><div className="studyWelcomeCopy"><span className="premiumHeroTag"><Glyph name="cap" size={18}/> Your selected examination</span><h2>{name||code} <span>({code})</span></h2><p>{active?'Study your syllabus, practice important topics and build exam confidence.':'Your selected pathway is awaiting published study content.'}</p><div className="actions"><button className="button" type="button" onClick={()=>go('/student/learn')}><Glyph name="book" size={18}/> Continue learning</button><button className="button secondary" type="button" onClick={()=>go('/student/practice')}><Glyph name="target" size={18}/> Start practice</button></div></div><div className="premiumHeroArt" aria-hidden="true"/></section><div className="welcomeStats premiumStats"><Stat label="Subjects" value={active?subjects.length:'—'} detail="Published syllabus" icon="layers" onClick={()=>go('/student/exams')}/><Stat label="Topics" value={topics??'—'} detail="Published study topics" icon="book" onClick={()=>go('/student/learn')}/><Stat label="Mock exams" value="Timed" detail="View available exams" icon="quiz" onClick={()=>go('/student/mocks')}/><Stat label="Topic coverage" value={coverage===null?'—':coverage+'%'} detail={coverage===null?'Assessment data unavailable':`${assessed} of ${topics} topics assessed (${progress.mode})`} icon="chart" onClick={()=>go('/student/progress')}/></div><div className="premiumDashboardLower"><section className="panel premiumQuick"><h3>Quick actions</h3><div className="premiumQuickGrid">{[['Explore syllabus','/student/exams','layers'],['Learning Hub','/student/learn','book'],['Build a quiz','/student/practice','target'],['Take a mock','/student/mocks','quiz']].map(([title,path,icon])=><button key={path} type="button" onClick={()=>go(path)}><Glyph name={icon} size={25}/><strong>{title}</strong><Glyph name="arrow" size={17}/></button>)}</div></section><section className="panel premiumRecent"><div className="between"><h3>Recent results</h3><button className="plainLink" onClick={()=>go('/student/results')}>View all →</button></div>{historyError?<p>Results are temporarily unavailable.</p>:!historyLoaded?<p>Loading saved results…</p>:!activity.length?<p>No completed {historyMode} attempts yet.</p>:activity.map(a=><div key={a.attemptId} className="premiumActivity"><span className="premiumGlyph"><Glyph name="quiz" size={19}/></span><div><strong>{a.mode==='mock'?'Mock examination':'Practice quiz'}</strong><small>{new Date(a.submittedAt).toLocaleString()}</small></div><b>{Number.isFinite(a.earnedMarks)&&Number.isFinite(a.availableMarks)?`${a.earnedMarks}/${a.availableMarks}`:'—'}</b></div>)}</section></div></>;}
+function Stat({label,value,detail,icon,onClick,coverage=null}){
+  return (
+    <button className="panel premiumStat" type="button" onClick={onClick}>
+      <span className={'premiumGlyph '+(icon==='book'?'coral':'')}>
+        <Glyph name={icon} size={25}/>
+      </span>
+      <span className="premiumStatText">
+        <b>{label}</b>
+        <strong>{value}</strong>
+        <small>{detail}</small>
+        {coverage!==null&&(
+          <span className="overviewCoverageTrack" aria-hidden="true">
+            <span style={{width:`${coverage}%`}}/>
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+export function StudyWelcome({user,code,name,variant,subjects,go,history=[],historyLoaded=false,historyError='',historyMode='practice',progress}){const active=Boolean(variant),topics=active?subjects.reduce((n,s)=>n+s.topics.length,0):null,assessed=active&&Array.isArray(progress?.topics)?new Set(progress.topics.filter(t=>t.distinctAnswered>0).map(t=>t.topicId)).size:null,coverage=topics>0&&assessed!==null?Math.min(100,Math.round(100*assessed/topics)):null;const activity=historyLoaded&&!historyError?[...history].sort((a,b)=>Date.parse(b.submittedAt)-Date.parse(a.submittedAt)).slice(0,3):[];return <><div className="premiumGreeting"><span className="eyebrow">Student dashboard</span><h1>Welcome back, <em>{user.displayName||'Student'}.</em></h1><p>Continue your {code} preparation and track your progress.</p></div><section className="studyWelcome premiumHero"><div className="studyWelcomeCopy"><span className="premiumHeroTag"><Glyph name="cap" size={18}/> Your selected examination</span><h2>{name||code} <span>({code})</span></h2><p>{active?'Study your syllabus, practice important topics and build exam confidence.':'Your selected pathway is awaiting published study content.'}</p><div className="actions"><button className="button" type="button" onClick={()=>go('/student/learn')}><Glyph name="book" size={18}/> Continue learning</button><button className="button secondary" type="button" onClick={()=>go('/student/practice')}><Glyph name="target" size={18}/> Start practice</button></div></div><div className="premiumHeroArt" aria-hidden="true"/></section><div className="welcomeStats premiumStats overviewStats">
+  <Stat label="Subjects" value={active?subjects.length:'—'}
+    detail="Explore your syllabus" icon="layers"
+    onClick={()=>go('/student/exams')}/>
+
+  <Stat label="Study topics" value={topics??'—'}
+    detail="Explore learning materials" icon="book"
+    onClick={()=>go('/student/learn')}/>
+
+  <Stat label="Mock exams" value="Exam mode"
+    detail="Simulate real exam conditions" icon="clock"
+    onClick={()=>go('/student/mocks')}/>
+
+  <Stat label="Topic coverage"
+    value={coverage===null?'—':coverage+'%'}
+    detail={coverage===null?'Assessment data unavailable':`${assessed} of ${topics} topics assessed (${progress.mode})`}
+    coverage={coverage}
+    icon="chart" onClick={()=>go('/student/progress')}/>
+</div>
+
+{active&&topics>0&&(
+  <section className="overviewRecommendation">
+    <span className="premiumGlyph">
+      <Glyph name="target" size={28}/>
+    </span>
+
+    <div className="overviewRecommendationText">
+      <span className="eyebrow">Recommended next step</span>
+      <h3>{coverage===null?'Start your preparation':assessed<topics?'Explore unassessed topics':'Review your performance'}</h3>
+      <p>{coverage===null
+        ?'Complete a practice quiz to start tracking your performance.'
+        :assessed<topics
+        ?`You have assessed ${assessed} of ${topics} syllabus topics in ${progress.mode} mode. Continue practising to identify areas for improvement.`
+        :'Review your results and revisit topics that need more practice.'}</p>
+    </div>
+
+    <button type="button" className="overviewRecommendButton"
+      onClick={()=>go(coverage===null?'/student/practice':assessed<topics?'/student/exams':'/student/progress')}>
+      {coverage===null?'Start practice':assessed<topics?'Explore syllabus':'View performance'}
+      <Glyph name="arrow" size={18}/>
+    </button>
+  </section>
+)}
+
+<div className="premiumDashboardLower overviewLower">
+  <section className="panel premiumQuick">
+    <h3>Quick actions</h3>
+    <div className="premiumQuickGrid">
+      {[
+        ['Explore syllabus','Subjects and weightage','/student/exams','layers'],
+        ['Learning Hub','Study and revise','/student/learn','book'],
+        ['Build a quiz','Custom practice','/student/practice','target'],
+        ['Take a mock exam','Test yourself under timed conditions','/student/mocks','quiz']
+      ].map(([title,detail,path,icon],i)=>(
+        <button key={path} type="button" onClick={()=>go(path)}>
+          <span className={'premiumGlyph '+(i%2?'coral':'')}>
+            <Glyph name={icon} size={23}/>
+          </span>
+          <span className="overviewActionText">
+            <strong>{title}</strong>
+            <small>{detail}</small>
+          </span>
+          <Glyph name="arrow" size={18}/>
+        </button>
+      ))}
+    </div>
+  </section>
+
+  <section className="panel premiumRecent">
+    <div className="between">
+      <h3>Recent results</h3>
+      <button className="plainLink" onClick={()=>go('/student/results')}>
+        View all →
+      </button>
+    </div>
+
+    {historyError?<p>Results are temporarily unavailable.</p>:
+      !historyLoaded?<p>Loading saved results…</p>:
+      !activity.length?<p>No completed {historyMode} attempts yet.</p>:
+      activity.map(a=>(
+        <div key={a.attemptId} className="premiumActivity">
+          <span className="premiumGlyph">
+            <Glyph name="quiz" size={19}/>
+          </span>
+          <div>
+            <strong>{a.mode==='mock'?'Mock examination':'Practice quiz'}</strong>
+            <small>{new Date(a.submittedAt).toLocaleString()}</small>
+          </div>
+          <b>{Number.isFinite(a.earnedMarks)&&Number.isFinite(a.availableMarks)?`${a.earnedMarks}/${a.availableMarks}`:'—'}</b>
+        </div>
+      ))}
+  </section>
+</div></>;}

@@ -4,6 +4,7 @@ import {Glyph} from './Presentation.js';
 import {api} from '../lib/api.js';
 import {answersOf} from '../lib/live.js';
 import {AssessmentReport} from './Performance.js';
+import MockSession from './MockSession.js';
 import MockRecovery,{mockRecoveryEnabled} from './MockRecovery.js';
 import {mockKey,readMock,eligibleBlueprints,questionCount,clockSnapshot,secondsLeft,timerLabel,excursionTracker,validateMock} from '../lib/mock.js';
 const Button=({children,secondary=false,...props})=><button type="button" className={'button'+(secondary?' secondary':'')} {...props}>{children}</button>;
@@ -37,25 +38,175 @@ export default class SecureMock extends React.Component {
   render(){const {variant,subjects}=this.props,{blueprints,loading,error,consent,attempt:a,answers,index,seconds,result,recovery,pending,away,confirmSubmit}=this.state;const alert=error&&<p role="alert" className="mockWarning">{error}</p>;
     if(result)return <AssessmentReport key={result.attemptId} result={result} items={a?.items||[]} actions={<Button onClick={this.props.back}>Back to dashboard</Button>}/>;
     if(a){
-      const q=a.items[index],policy=a.integrity.policy,total=a.items.length,answered=a.items.filter(item=>answers[item.id]).length;
-      const count=a.integrity.countedViolations,active=a.status==='active',disabled=loading||away||pending>0||seconds===null||seconds===0||!active;
-      const page=Math.floor(index/25),start=page*25,end=Math.min(total,start+25);
-      const go=i=>{if(!disabled&&!this.state.confirmSubmit&&!this.isAway())this.update({index:i});};
-      return <div className="mockSecure examUX" data-active={active} onCopy={this.examDeterrence} onCut={this.examDeterrence} onPaste={this.examDeterrence} onContextMenu={this.examDeterrence} onDragStart={this.examDeterrence} onKeyDownCapture={this.examShortcut}>
-        <header className="examUXHeader"><div><span className="tag">IqraVerse · NSCT · Secure mock</span><h2>Question {index+1} of {total}</h2></div><div className="examUXStatus"><span className="examUXCount">{answered}/{total} saved</span><span className="mockClock" role="timer">{seconds===null?'--:--:--':timerLabel(seconds)}</span></div></header>
-        <div className="examUXProgress" role="progressbar" aria-label="Saved answers" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><i style={{width:100*answered/total+'%'}}/></div>
-        {alert}
-        {!active?<section className="panel examUXGate"><h2>Examination finalized</h2><p>Load your server-graded results.</p><Button disabled={loading} onClick={()=>this.run(this.finish)}>Load server result</Button></section>:away?<section className="panel examUXGate" role="alert"><span className="examUXShield" aria-hidden="true">!</span><span className="tag">Exam controls locked</span><h2>Return to fullscreen</h2><p>The exam is still running. Questions and answers remain hidden until fullscreen and focus are restored.</p><div className="examUXNotice"><strong>{count} / {policy.violationLimit} warnings confirmed by server</strong><small>Continuous screen-away events after {policy.graceSeconds} seconds are reported. At the limit, the server finalizes the exam. {pending?pending+' report(s) pending.':''}</small></div><Button disabled={loading} onClick={()=>this.run(async()=>{await this.fullscreen();this.observe();})}>Return to fullscreen</Button><Button secondary disabled={loading} onClick={()=>this.run(this.sync)}>Sync saved answers</Button><small>Your remaining time continues. Browser fullscreen cannot prevent operating-system shortcuts.</small></section>:confirmSubmit?<section className="panel examUXGate examUXReview" role="dialog" aria-modal="true" aria-label="Confirm final submission"><span className="tag">Final review</span><h2>Submit your examination?</h2><div className="examUXReviewStats"><div><strong>{answered}</strong><small>Saved answers</small></div><div><strong>{total-answered}</strong><small>Unanswered</small></div></div><p>Submitting ends your attempt. Unanswered questions remain unanswered. You cannot change answers afterward.</p><Button secondary disabled={loading} onClick={()=>this.update({confirmSubmit:false})}>Return to exam</Button><button type="button" className="button examUXFinal" disabled={disabled} onClick={this.submit}>Confirm final submission</button></section>:<>
-          <div className="examUXNotice" role="status"><strong>Secure exam · {count}/{policy.violationLimit} server warnings</strong><small>{pending?pending+' report(s) awaiting confirmation. ':''}{seconds===0?'Time ended; waiting for server confirmation.':'Stay in fullscreen. Your answers are saved by the server.'}</small><Button secondary disabled={loading} onClick={()=>this.run(this.sync)}>Sync</Button></div>
-          <div className="examUXGrid"><section className="panel examUXQuestion"><div className="examTrace" aria-hidden="true">{Array.from({length:6},(_,i)=><span key={i}>IQRA · {a.id.slice(-12).toUpperCase()}</span>)}</div><span className="eyebrow">Question {index+1}</span><h2 className="question">{q.prompt}</h2><div className="examUXOptions">{q.options.map((o,i)=><button type="button" key={o.id} disabled={disabled} aria-pressed={answers[q.id]===o.id} className={'option '+(answers[q.id]===o.id?'selected':'')} onClick={()=>this.answer(o.id)}><b>{String.fromCharCode(65+i)}</b><span>{o.label}</span></button>)}</div><small>{loading?'Contacting server…':answers[q.id]?'Answer saved on server':'Select an answer'}</small></section>
-          <section className="panel examUXNavigator"><div className="between"><h3>Question navigator</h3><small>{start+1}–{end} of {total}</small></div><div className="examUXPages" aria-label="Question ranges">{Array.from({length:Math.ceil(total/25)},(_,i)=><button type="button" key={i} aria-pressed={page===i} disabled={disabled} onClick={()=>go(i*25)}>{i*25+1}–{Math.min(total,(i+1)*25)}</button>)}</div><div className="questionNav">{a.items.slice(start,end).map((item,i)=><button type="button" key={item.id} aria-current={index===start+i?'step':undefined} aria-label={'Question '+(start+i+1)+(answers[item.id]?', answered':', unanswered')} className={(index===start+i?'current ':'')+(answers[item.id]?'answered':'')} disabled={disabled} onClick={()=>go(start+i)}>{start+i+1}</button>)}</div><div className="examUXLegend"><span><i className="saved"/>Saved</span><span><i className="current"/>Current</span><span><i/>Unanswered</span></div></section></div>
-          <div className="examUXActions"><div className="actions"><Button secondary disabled={disabled||index===0} onClick={()=>go(index-1)}>← Previous</Button><Button disabled={disabled||index===total-1} onClick={()=>go(index+1)}>Next →</Button></div><div className="examUXSubmit"><small>Final submission requires confirmation.</small><button type="button" className="button secondary" disabled={disabled} onClick={()=>this.update({confirmSubmit:true})}>Review &amp; submit</button></div></div>
+      const policy = a.integrity.policy;
+      const total = a.items.length;
+      const answered = a.items.filter(item => answers[item.id]).length;
+      const count = a.integrity.countedViolations;
+      const active = a.status === 'active';
+      const blocked = away || pending > 0 || seconds === null || seconds === 0 || !active;
+      // Recheck live conditions for every action, including a jump from review.
+      // The original answer/submit methods also enforce these checks independently.
+      const canInteract = () => !this.working && this.attempt?.status === 'active' &&
+        !!this.record && !this.record.events?.length && !this.isAway() &&
+        !!this.clock && secondsLeft(this.clock, performance.now()) > 0;
+      const go = next => {
+        if (!canInteract() || next < 0 || next >= total) return;
+        this.update({ index: next, confirmSubmit: false });
+      };
+      const retry = () => this.run(this.sync);
+      return <div className={`mockSecure examUX practiceSessionV2 psReviewV3 psPolishV4 mockSessionV1${loading && !blocked ? ' mockRoutineBusy' : ''}`} data-active={active}
+        onCopy={this.examDeterrence} onCut={this.examDeterrence} onPaste={this.examDeterrence}
+        onContextMenu={this.examDeterrence} onDragStart={this.examDeterrence} onKeyDownCapture={this.examShortcut}>
+        <header className="examUXHeader">
+          <div><span className="tag">NSCT · Secure mock</span><h2>Question {index+1} of {total}</h2></div>
+          <div className="examUXStatus"><div className="practiceSaved"><strong>{answered}/{total}</strong><small>Answers saved</small></div><span className="mockClock" role="timer">{seconds===null?'--:--:--':timerLabel(seconds)}</span></div>
+        </header>
+        <div className="examUXProgress" role="progressbar" aria-label="Saved answers" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><i style={{width:`${100*answered/total}%`}}/></div>
+        {error && (!confirmSubmit || away || !active) && <div className="mockWarning" role="alert">{error} <Button secondary disabled={loading} onClick={retry}>Try again</Button></div>}
+        {!active ? <section className="panel examUXGate"><h2>Examination finalized</h2><p>Your attempt has ended.</p><Button disabled={loading} onClick={()=>this.run(this.finish)}>View results</Button></section> : away ? (
+          <section className="panel examUXGate mockWarningGate" role="alert">
+            <span className="examUXShield" aria-hidden="true">!</span>
+            <h2>Examination locked</h2><p>Return to fullscreen to continue your exam.</p>
+            <div className="mockWarningCount">
+              <small>Integrity warnings</small><strong>{count} / {policy.violationLimit}</strong>
+              <div className="mockWarningSegments" aria-hidden="true">{Array.from({length:policy.violationLimit},(_,i)=><i key={i} data-counted={i<count}/>)}</div>
+              <b>{count>=policy.violationLimit?'Warning limit reached. Waiting for server confirmation.':policy.violationLimit-count===1?'One more counted violation will end your exam.':`${policy.violationLimit-count} counted violations remaining before the exam ends.`}</b>
+              {pending>0 && <small>{pending} warning report(s) awaiting confirmation.</small>}
+            </div>
+            <Button disabled={loading} onClick={()=>this.run(async()=>{await this.fullscreen();this.observe();})}>Return to fullscreen</Button>
+            <small>Your examination timer is still running.</small>
+          </section>
+        ) : <>
+          <div className="examUXNotice mockSessionNotice" role="status"><strong>Secure exam · {count}/{policy.violationLimit} warnings</strong><small>{pending>0 ? 'Reporting integrity warning…' : seconds===0 ? 'Time ended. Waiting for server confirmation.' : seconds===null ? 'Checking exam time…' : 'Remain in fullscreen.'}</small></div>
+          <MockSession key={a.id} attempt={a} index={index} answers={answers} busy={loading} blocked={blocked}
+            reviewOpen={confirmSubmit} error={error} onAnswer={this.answer} onJump={go}
+            onOpenReview={()=>{if(canInteract())this.update({confirmSubmit:true});}}
+            onCloseReview={()=>{if(!this.working)this.update({confirmSubmit:false});}}
+            onSubmit={this.submit} onRetry={retry}/>
         </>}
-        <small className="examUXFoot">{active&&<>Attempt reference: {a.id.slice(-12).toUpperCase()} · </>}Fullscreen and focus signals are advisory. Browser restrictions cannot block OS captures. Connection loss alone is not a violation.</small>
       </div>;
     }
     if(mockRecoveryEnabled&&this.state.lostRecoveryOpen)return <MockRecovery call={this.props.call} record={this.record} onCancel={()=>this.update({lostRecoveryOpen:false})} onDone={r=>{if(this.record?.attemptId&&this.record.attemptId!==r.attemptId)return;this.track=null;this.clear();this.update({result:r,lostRecoveryOpen:false,confirmSubmit:false});}}/>;
     if(recovery)return <Panel>{alert}<h3>Recover secure examination</h3><p>Resume the existing attempt or retry the same creation request. Do not start a new attempt.</p><Button disabled={loading} onClick={()=>this.run(async()=>{if(this.record.variantId!==this.props.variant?.id)throw Error('Saved mock variant unavailable; contact your teacher.');await this.fullscreen();if(this.record.attemptId)await this.sync();else await this.create();})}>Resume / retry</Button>{mockRecoveryEnabled&&<Button secondary disabled={loading} onClick={()=>this.update({lostRecoveryOpen:true})}>Lost access to original login?</Button>}</Panel>;
-    return <div className="stack premiumMockCatalog">{alert}<section className="panel premiumMockIntro"><span className="premiumGlyph"><Glyph name="lock" size={25}/></span><div><h3>Secure mock examinations</h3><p>Server-managed timing, grading and integrity rules. No camera, microphone or screen recording.</p><details className="premiumMockRules"><summary>Read examination policy</summary><p>This supports exam integrity; it is not guaranteed anti-cheating or official proctoring. Use a supported desktop browser or ask your teacher about an approved accommodation.</p></details></div></section><div className="premiumMockTools"><h3>Available mocks</h3><div className="actions">{mockRecoveryEnabled&&<Button secondary disabled={loading} onClick={()=>this.update({lostRecoveryOpen:true})}>Recover previous exam</Button>}{!variant?<Button secondary onClick={this.props.reloadCatalog}>Reload syllabus</Button>:<Button secondary disabled={loading} onClick={this.load}>Reload mocks</Button>}</div></div>{!variant&&<Panel><p>Awaiting published syllabus and mock blueprint. No sample paper is substituted.</p></Panel>}{variant&&!blueprints.length&&<Panel><p>{loading?'Loading published mocks…':'No eligible secure blueprint returned. Backend publication or mock API is required.'}</p></Panel>}{blueprints.map(b=><section className="panel premiumMockCard" key={b.id}><div className="premiumMockTitle"><span className="premiumGlyph"><Glyph name="quiz" size={26}/></span><div><span className="tag">{b.isFullLength?'Full-length configuration':'Shortened development test'}</span><h3>{b.name}</h3></div></div><div className="premiumMockMetrics"><div><small>Questions</small><b>{questionCount(b)}</b></div><div><small>Minutes</small><b>{Math.round(b.durationSeconds/60)}</b></div><div><small>Retake limit</small><b>{b.retakeLimit==null?'Not set':b.retakeLimit}</b></div></div><div className="premiumMockRules"><p>Platform scoring: correct {b.scoringPolicy?.correct}, incorrect {b.scoringPolicy?.incorrect}, unanswered {b.scoringPolicy?.unanswered}. Not an official score.</p><p>Stay in fullscreen. Leaving fullscreen or focus locks the question controls immediately. After {b.integrityPolicy.graceSeconds} seconds, one continuous excursion is reported; the server finalizes at {b.integrityPolicy.violationLimit} counted excursions. Network loss alone is not counted. The deadline continues during disconnection.</p><details><summary>Subject quotas</summary><div className="quotaGrid">{b.sections.map(s=><div key={s.subjectId}><span>{subjects.find(x=>x.id===s.subjectId)?.name||s.subjectId}</span><strong>{s.quota}</strong></div>)}</div></details></div><div className="premiumMockActions"><label className="mockConsent"><input type="checkbox" checked={consent} onChange={e=>this.update({consent:e.target.checked})}/> I have read the secure exam rules.</label><Button disabled={!consent||loading} onClick={()=>this.start(b)}>Enter fullscreen and start</Button></div></section>)}</div>;
+    // Mock catalogue: only presentation changes. All exam security and start logic stay above.
+    return (
+      <div className="stack premiumMockCatalog mockCatalogV2">
+        {alert}
+        <section className="panel premiumMockIntro mockCatalogIntro">
+          <div className="mockCatalogIntroHead">
+            <span className="premiumGlyph"><Glyph name="lock" size={24}/></span>
+            <div>
+              <h3>Secure mock examinations</h3>
+              <p>Practise under timed examination conditions, with saved answers and exam integrity rules.</p>
+            </div>
+          </div>
+          <div className="mockCatalogFeatures">
+            {[
+              ['lock', 'Fullscreen required'],
+              ['clock', 'Timed session'],
+              ['quiz', 'Auto-save answers'],
+              ['target', 'Integrity monitoring'],
+            ].map(([icon, label]) => (
+              <div key={label}><Glyph name={icon} size={19}/><span>{label}</span></div>
+            ))}
+          </div>
+          <details className="mockCatalogDetails">
+            <summary>Read examination policy</summary>
+            <dl className="mockCatalogPolicy">
+              <div><dt>Fullscreen and focus</dt><dd>Stay in fullscreen and keep the exam in focus. Leaving either immediately locks question controls. The warning limit and grace period are shown for each mock.</dd></div>
+              <div><dt>Time limit</dt><dd>The deadline continues even if your internet connection is interrupted. The server finalizes the attempt when time expires or the integrity limit is reached.</dd></div>
+              <div><dt>Answer saving</dt><dd>Answers are saved after server confirmation. Reconnect to recover the existing attempt rather than starting another one.</dd></div>
+              <div><dt>Privacy and browser support</dt><dd>No camera, microphone or screen recording is used. Fullscreen and focus monitoring cannot prevent all cheating. Network loss alone is not a violation. Use a supported browser or ask your teacher about an approved accommodation.</dd></div>
+            </dl>
+          </details>
+        </section>
+
+        <div className="premiumMockTools">
+          <h3>Available Mock Exams</h3>
+          <div className="actions">
+            {mockRecoveryEnabled && <Button secondary disabled={loading} onClick={() => this.update({lostRecoveryOpen:true})}>Recover previous exam</Button>}
+            {error && variant && blueprints.length > 0 && <Button secondary disabled={loading} onClick={this.load}>Refresh list</Button>}
+          </div>
+        </div>
+        {!variant && (
+          <Panel>
+            <p>No published syllabus is available for this exam yet.</p>
+            <Button secondary disabled={loading} onClick={this.props.reloadCatalog}>Check availability</Button>
+          </Panel>
+        )}
+        {variant && !blueprints.length && (
+          <Panel>
+            <p role="status">{loading ? 'Loading mock exams…' : error ? 'Could not load mock exams.' : 'No mock exams are available yet.'}</p>
+            {!loading && <Button secondary onClick={this.load}>{error ? 'Try again' : 'Check availability'}</Button>}
+          </Panel>
+        )}
+
+        {/* Exam settings, rules and quotas are taken from the published blueprint. */}
+        {blueprints.map(b => {
+          const total = questionCount(b);
+          const minutes = Math.floor(b.durationSeconds / 60);
+          const seconds = b.durationSeconds % 60;
+          const duration = `${minutes} min${seconds ? ` ${seconds} sec` : ''}`;
+          const policy = b.integrityPolicy;
+          const marks = b.scoringPolicy;
+          return (
+            <section className="panel premiumMockCard mockCatalogCard" key={b.id}>
+              <div className="premiumMockTitle">
+                <span className="premiumGlyph"><Glyph name="quiz" size={26}/></span>
+                <div>
+                  <span className="tag">{b.isFullLength ? 'Full-length examination' : 'Shortened development test'}</span>
+                  <h3>{b.name === 'NSCT full mock (DEMO \u2014 proposed platform policy)' ? 'NSCT Full Mock' : b.name}</h3>
+                  <p className="mockCatalogSub">{b.name === 'NSCT full mock (DEMO \u2014 proposed platform policy)' ? 'Demo examination' : 'Timed practice examination'}</p>
+                </div>
+              </div>
+              <div className="premiumMockMetrics">
+                {[
+                  ['quiz', 'Questions', total],
+                  ['clock', 'Duration', duration],
+                  ['roadmap', 'Retake limit', b.retakeLimit == null ? 'Not specified' : b.retakeLimit],
+                ].map(([icon, label, value]) => (
+                  <div key={label} className="mockCatalogMetric">
+                    <Glyph name={icon} size={22}/>
+                    <div><small>{label}</small><b>{value}</b></div>
+                  </div>
+                ))}
+              </div>
+              <div className="mockCatalogRules">
+                <div className="mockCatalogRule">
+                  <span><Glyph name="target" size={18}/> Scoring</span>
+                  <p>Correct: {marks?.correct ?? 'Not reported'} · Incorrect: {marks?.incorrect ?? 'Not reported'} · Unanswered: {marks?.unanswered ?? 'Not reported'}</p>
+                </div>
+                <div className="mockCatalogRule">
+                  <span><Glyph name="lock" size={18}/> Exam rules</span>
+                  <p>Leaving fullscreen or focus locks controls immediately. A continuous absence lasting {policy.graceSeconds} seconds is reported. The server ends the attempt at {policy.violationLimit} counted violations. The timer continues during disconnection; network loss alone is not a violation.</p>
+                </div>
+              </div>
+              <details className="mockCatalogDetails mockCatalogBreakdown">
+                <summary>View subject breakdown</summary>
+                <div className="mockQuotaHeader"><span>Subject</span><span>Questions · Share</span></div>
+                <div className="mockQuotaList">
+                  {b.sections.map((s, i) => {
+                    const share = 100 * s.quota / total;
+                    return (
+                      <div className="mockQuotaRow" key={`${s.subjectId}-${i}`}>
+                        <div className="mockQuotaLabel"><span>{subjects.find(x => x.id === s.subjectId)?.name || s.subjectId}</span><strong>{s.quota} · {Number(share.toFixed(1))}%</strong></div>
+                        <div className="mockQuotaTrack" aria-hidden="true"><i style={{width:`${share}%`}}/></div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mockQuotaTotal"><strong>Total</strong><strong>{total} questions · 100%</strong></div>
+                <small>Distribution for this mock, not an official exam specification. Percentages may be rounded.</small>
+              </details>
+              <div className="premiumMockActions">
+                <label className="mockConsent"><input type="checkbox" checked={consent} disabled={loading} onChange={e => this.update({consent:e.target.checked})}/> <span>I have read and agree to the mock exam rules.</span></label>
+                <Button disabled={!consent || loading} onClick={() => this.start(b)}>{loading ? 'Please wait…' : 'Enter fullscreen & start →'}</Button>
+              </div>
+              <p className="mockCatalogDisclaimer">Practice results are for preparation only, not an official certification.</p>
+            </section>
+          );
+        })}
+      </div>
+    );
   }
 }

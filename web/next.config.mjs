@@ -14,6 +14,16 @@ if (!allowedOrigins.includes(backendOrigin)) {
 const nextConfig = {
   reactStrictMode: true,
 
+  // Disable this site's own Screen Capture API where supported. This does not
+  // prevent OS screenshots or another app from capturing the browser window.
+  // Apply to all document routes so client-side navigation cannot bypass it.
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [{ key: 'Permissions-Policy', value: 'display-capture=()' }],
+    }];
+  },
+
   async rewrites() {
     // Preserve the existing local demo rewrite; production uses the protected route handler.
     return backendOrigin === 'http://127.0.0.1:3001'
