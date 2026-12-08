@@ -56,6 +56,8 @@ jobs:
           node prisma/release-private-nsct.mjs --self-test
       - run: node --test prisma/consolidated-production-release.test.mjs
       - run: node prisma/test-release-db.mjs
+      - run: node --test test/provisional-analytics.node.mjs
+      - run: node prisma/test-provisional-progress-db.mjs
       - run: node prisma/check-production-readiness.mjs
       - run: node prisma/test-release-http.mjs
       - run: node prisma/test-release-http.mjs --assessments
