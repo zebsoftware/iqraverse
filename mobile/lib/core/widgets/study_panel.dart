@@ -54,7 +54,7 @@ class StudyHero extends StatelessWidget {
             data: theme.copyWith(colorScheme: heroColors,
               textTheme: theme.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white)),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 82, 18),
+              padding: const EdgeInsets.fromLTRB(16, 16, 78, 16),
               child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: child),
             ),
           ),

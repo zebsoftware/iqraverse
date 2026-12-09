@@ -241,20 +241,19 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               const Text('No published subjects loaded.'),
             ] else ...[
               const SizedBox(height: 16),
-              Text('SUBJECT & TOPICS', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 8),
-              StudyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child:
                 DropdownButtonFormField<String>(
                   key: ValueKey(_subjectId),
                   initialValue: _subjectId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Subject', prefixIcon: Icon(Icons.school_outlined)),
+                  decoration: const InputDecoration(labelText: 'Subject', contentPadding: EdgeInsets.zero),
                   items: [for (final subject in _subjects)
                     DropdownMenuItem(value: subject['id'] as String, child: Text('${subject['name']}', overflow: TextOverflow.ellipsis))],
                   onChanged: _busy ? null : (id) => setState(() { _subjectId = id; }),
-                ),
-                const SizedBox(height: 12),
-                DropdownButton<String>(
+                ))),
+              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Text('Topics', style: TextStyle(fontWeight: FontWeight.w700)),
+                DropdownButtonHideUnderline(child: DropdownButton<String>(
                   isExpanded: true,
                   hint: const Text('Add a topic'),
                   items: [
@@ -270,8 +269,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                       _selectTopic(id, true);
                     }
                   },
-                ),
-                const SizedBox(height: 8),
+                )),
                 if (_topics.isEmpty) const Text('Choose one or more topics.')
                 else Wrap(spacing: 6, runSpacing: 4, children: [
                   for (final subject in _subjects)
@@ -283,40 +281,19 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                   onPressed: _busy ? null : () => setState(() { _topics.clear(); _key = null; }),
                   child: const Text('Clear selected topics'),
                 )),
-              ])),
-              const SizedBox(height: 20),
-              Text('DIFFICULTY', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 8),
-              StudyPanel(
-                padding: const EdgeInsets.all(8),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final level in difficulties)
-                      ChoiceChip(
-                        label: Text(_difficultyName(level)),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                        labelStyle: TextStyle(
-                          color: _difficulty == level
-                              ? colors.onPrimary
-                              : colors.onSurfaceVariant,
-                        ),
-                        side: BorderSide.none,
-                        showCheckmark: false,
-                        selectedColor: colors.primary,
-                        selected: _difficulty == level,
-                        onSelected: _busy
-                            ? null
-                            : (_) => setState(() {
-                                _difficulty = level;
-                                _key = null;
-                              }),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
+              ]))),
+              const SizedBox(height: 2),
+              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: DropdownButtonFormField<String>(
+                initialValue: _difficulty,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Difficulty', contentPadding: EdgeInsets.zero),
+                items: [for (final level in difficulties) DropdownMenuItem(value: level, child: Text(_difficultyName(level)))],
+                onChanged: _busy ? null : (level) {
+                  if (level != null) {
+                    setState(() { _difficulty = level; _key = null; });
+                  }
+                },
+              ))),
               StudyPanel(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -486,7 +463,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                 ),
               ),
             const SizedBox(height: 20),
-            OutlinedButton(
+            TextButton(
               onPressed: _busy || _index == 0
                   ? null
                   : () => setState(() => _index--),

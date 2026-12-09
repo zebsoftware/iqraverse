@@ -588,29 +588,11 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            Text('IqraVerse', style: theme.textTheme.titleLarge),
-            Chip(
-              shape: const StadiumBorder(),
-              side: BorderSide(color: colors.outline),
-              avatar: Icon(
-                Icons.assignment_outlined,
-                size: 17,
-                color: colors.secondary,
-              ),
-              label: Text(_activeExam.label),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
+        Text('IQRAVERSE', style: theme.textTheme.labelMedium?.copyWith(color: colors.secondary, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
         Text('Ready to learn?', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 4),
-        Text('Hi, $name · ${_activeExam.label}', style: TextStyle(color: colors.onSurfaceVariant)),
+        Text('$name · Active workspace · ${_activeExam.label}', style: TextStyle(color: colors.onSurfaceVariant)),
         if (_preview) ...[
           const SizedBox(height: 8),
           Text(
@@ -735,23 +717,6 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
               ],
             ),
           ),
-        const SizedBox(height: 20),
-        Text('Your study workspace', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 10),
-        StudyPanel(child: Column(children: [
-          if (!_preview && _catalogLoaded)
-            Row(children: [
-              Expanded(child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.layers_outlined, color: colors.secondary), title: Text('${_subjects.length}'), subtitle: const Text('Subjects'))),
-              Expanded(child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.menu_book_outlined, color: colors.primary), title: Text('${topics.length}'), subtitle: const Text('Topics'))),
-            ]),
-          ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.auto_stories_outlined, color: colors.primary),
-            title: const Text('Learning resources'), subtitle: const Text('Explore published study material'),
-            trailing: const Icon(Icons.chevron_right), onTap: canStudy ? _study : null),
-          const Divider(),
-          ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.insights_outlined, color: colors.secondary),
-            title: const Text('Your progress'), subtitle: const Text('Review practice performance'),
-            trailing: const Icon(Icons.chevron_right), onTap: canPractice ? _progress : null),
-        ])),
       ],
     );
   }
@@ -779,11 +744,12 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       ]);
     } else if (_tab == 1) {
       children.addAll([
+        Text('$name / TEST', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.secondary, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
         Text('Secure mock', style: theme.textTheme.headlineMedium),
-        Text(name),
         if (variant['examCode'] == 'NSCT')
           const Text(
-            'NSCT practice format: 100 MCQs · 120 minutes · 10 competency areas',
+            '100 questions · 120 minutes · 10 areas',
           ),
         const SizedBox(height: 16),
         const StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -792,30 +758,11 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           Text('Exam instructions', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
           SizedBox(height: 6), Text('The server controls timing and scoring.'),
         ])),
-        const ListTile(
-          leading: Icon(Icons.timer_outlined),
-          title: Text('Server-controlled countdown'),
-          subtitle: Text('The deadline continues during interruptions.'),
-        ),
-        const ListTile(
-          leading: Icon(Icons.shield_outlined),
-          title: Text('Secure examination'),
-          subtitle: Text(
-            'Three-second grace period; the third counted violation finalizes the attempt.',
-          ),
-        ),
-        const ListTile(
-          leading: Icon(Icons.save_outlined),
-          title: Text('Answer saving'),
-          subtitle: Text('Only server-confirmed answers are graded.'),
-        ),
-        const ListTile(
-          leading: Icon(Icons.insights_outlined),
-          title: Text('Results'),
-          subtitle: Text(
-            'Overall marks and subject-wise performance after finalization.',
-          ),
-        ),
+        const SizedBox(height: 12),
+        const Card(child: ListTile(title: Text('Stay in the app'), subtitle: Text('Leaving for 3 seconds may count'), trailing: Icon(Icons.shield_outlined))),
+        const Card(child: ListTile(title: Text('App-switch limit'), subtitle: Text('Third counted event finalizes the test'))),
+        const Card(child: ListTile(title: Text('Connection'), subtitle: Text('The timer continues during interruptions. Only saved answers are graded.'))),
+        const SizedBox(height: 12),
         FilledButton(
           onPressed:
               _busy || !_available('mock') || variant['examCode'] != 'NSCT'
@@ -935,23 +882,23 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           onDestinationSelected: _busy ? null : _openTab,
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: SizedBox.shrink(),
               label: 'Home',
             ),
             NavigationDestination(
-              icon: Icon(Icons.timer_outlined),
+              icon: SizedBox.shrink(),
               label: 'Test',
             ),
             NavigationDestination(
-              icon: Icon(Icons.quiz_outlined),
+              icon: SizedBox.shrink(),
               label: 'Practice',
             ),
             NavigationDestination(
-              icon: Icon(Icons.school_outlined),
+              icon: SizedBox.shrink(),
               label: 'Courses',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline),
+              icon: SizedBox.shrink(),
               label: 'Profile',
             ),
           ],

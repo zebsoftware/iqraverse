@@ -11,7 +11,7 @@ abstract final class AppColors {
   static const darkText = Color(0xFFF2F7EE);
   static const darkTextSecondary = Color(0xFFB1C4B7);
 
-  static const lightBackground = Color(0xFFF4F7F1);
+  static const lightBackground = Color(0xFFF2F6EF);
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightPrimary = Color(0xFF123F31);
   static const lightText = Color(0xFF17271E);

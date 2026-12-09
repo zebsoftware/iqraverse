@@ -38,7 +38,7 @@ abstract final class AppTheme {
             error: Color(0xFFB91C1C),
           );
     final background = dark ? AppColors.darkBackground : AppColors.lightBackground;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide.none,
@@ -67,7 +67,7 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
           shape: shape,
-          side: BorderSide(color: colors.outline),
+          side: BorderSide.none,
         ),
       ),
       cardTheme: CardThemeData(
@@ -93,12 +93,12 @@ abstract final class AppTheme {
         shape: shape,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 64,
+        height: 58,
         elevation: 0,
         backgroundColor: colors.surface,
         indicatorColor: colors.secondaryContainer,
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
           color: states.contains(WidgetState.selected) ? colors.onSecondaryContainer : colors.onSurfaceVariant,
         )),
