@@ -458,11 +458,15 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
   Widget _firstExamSelection(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Choose your examination'), automaticallyImplyLeading: false),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-      Text('Make learning personal', style: Theme.of(context).textTheme.headlineMedium),
+      Text('Choose your exam', style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 8),
-      const Text('Choose your exam. You can change it later in Profile.'),
+      const Text('Switch workspaces anytime from Profile.'),
       const SizedBox(height: 20),
-      for (final exam in Exam.values) Card(child: ListTile(
+      for (final exam in Exam.values) Card(
+        color: exam == Exam.nsct ? const Color(0xFF123F31) : null,
+        child: ListTile(
+        textColor: exam == Exam.nsct ? Colors.white : null,
+        iconColor: exam == Exam.nsct ? const Color(0xFFD1F879) : null,
         leading: Icon(switch (exam) {
           Exam.nsct => Icons.code, Exam.mdcat => Icons.medical_services_outlined,
           Exam.nat => Icons.calculate_outlined, Exam.ielts => Icons.language,
@@ -1493,7 +1497,9 @@ class _CourseProgressScreenState extends State<_CourseProgressScreen> {
         }
         final rows = (snapshot.data?['topics'] as List? ?? []).whereType<Map>().toList();
         return ListView(padding: const EdgeInsets.all(20), children: [
-          Text('Your courses', style: Theme.of(context).textTheme.headlineSmall),
+          Text('My progress', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 6),
+          const Text('Practice accuracy by subject and topic.'),
           const SizedBox(height: 12),
           for (final subject in widget.subjects) Builder(builder: (context) {
             final topics = (subject['topics'] as List? ?? []).whereType<Map>().toList();

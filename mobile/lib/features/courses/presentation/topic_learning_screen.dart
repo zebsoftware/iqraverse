@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/theme_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/network/local_backend_session.dart';
+import '../../../core/widgets/study_panel.dart';
 
 class TopicLearningScreen extends ConsumerStatefulWidget {
   const TopicLearningScreen({super.key, required this.session, required this.topicId, required this.title});
@@ -124,7 +125,16 @@ class _LessonReaderState extends ConsumerState<_LessonReader> {
             if (index == 0) { return Padding(padding: const EdgeInsets.only(bottom: 24), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${lesson['title'] ?? widget.title}', style: theme.textTheme.headlineMedium),
-                const SizedBox(height: 12), Text('${lesson['summary'] ?? ''}', style: style),
+                const SizedBox(height: 8),
+                const Text('Published study notes'),
+                if ('${lesson['summary'] ?? ''}'.trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('LESSON OVERVIEW', style: TextStyle(color: Color(0xFFD1F879), fontWeight: FontWeight.w700, fontSize: 11)),
+                    const SizedBox(height: 10),
+                    Text('${lesson['summary'] ?? ''}', style: style?.copyWith(color: Colors.white)),
+                  ])),
+                ],
               ])); }
             if (index == paragraphs.length + 1) return Text('Source: ${lesson['sourceTitle'] ?? 'Not specified'}', style: theme.textTheme.bodySmall);
             return Padding(padding: const EdgeInsets.only(bottom: 14), child: _lessonBlock(context, paragraphs[index-1], style));

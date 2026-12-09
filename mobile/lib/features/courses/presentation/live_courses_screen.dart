@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/network/local_backend_session.dart';
 import 'topic_learning_screen.dart';
+import '../../../core/widgets/study_panel.dart';
 
 class LiveCoursesScreen extends StatefulWidget {
   const LiveCoursesScreen({super.key, required this.session, required this.subjects, required this.learningEnabled});
@@ -21,7 +22,7 @@ class _LiveCoursesScreenState extends State<LiveCoursesScreen> {
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text('Courses', style: theme.textTheme.headlineMedium),
       const SizedBox(height: 8),
-      const Text('Build knowledge, one topic at a time.'),
+      const Text('Browse published syllabus materials.'),
       const SizedBox(height: 20),
       Row(children: [
         Expanded(child: ChoiceChip(label: const Text('Browse'), selected: !_mine, onSelected: (_) => setState(() => _mine = false))),
@@ -63,9 +64,11 @@ class _LiveCoursesScreenState extends State<LiveCoursesScreen> {
           ))),
         )),
         const SizedBox(height: 20),
-        Text('Instructor courses', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        const Text('Published instructor courses will appear when the course service is enabled.'),
+        StudyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Instructor courses', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          const Text('Published instructor courses will appear when the course service is enabled.'),
+        ])),
       ],
     ]);
   }

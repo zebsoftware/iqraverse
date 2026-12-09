@@ -33,6 +33,10 @@ class StudentSettings extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text('Profile', style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 6),
+        const Text('Manage your student workspace.'),
+        const SizedBox(height: 16),
         StudyPanel(
           child: Row(
             children: [

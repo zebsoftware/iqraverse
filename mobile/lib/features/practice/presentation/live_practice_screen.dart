@@ -221,7 +221,11 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           children: [
+            Text('NSCT / PRACTICE', style: theme.textTheme.labelMedium?.copyWith(color: colors.secondary, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
             Text('Build my quiz', style: theme.textTheme.headlineMedium),
+            const SizedBox(height: 6),
+            const Text('Choose topics from the published syllabus.'),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -359,10 +363,16 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '${_topics.length} ${_topics.length == 1 ? 'topic' : 'topics'} · $_count questions · ${_difficultyName(_difficulty)}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: colors.onSurfaceVariant),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: colors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Quiz summary', style: theme.textTheme.titleSmall?.copyWith(color: colors.onSecondaryContainer)),
+                      const SizedBox(height: 4),
+                      Text('${_topics.length} ${_topics.length == 1 ? 'topic' : 'topics'} · $_count questions · ${_difficultyName(_difficulty)}',
+                        style: TextStyle(color: colors.onSecondaryContainer)),
+                    ]),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
