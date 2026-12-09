@@ -455,36 +455,61 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
     _refreshProgress();
   }
 
-  Widget _firstExamSelection(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Choose your examination'), automaticallyImplyLeading: false),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-      Text('Choose your exam', style: Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height: 8),
-      const Text('Switch workspaces anytime from Profile.'),
-      const SizedBox(height: 20),
-      for (final exam in Exam.values) Card(
-        color: exam == Exam.nsct ? const Color(0xFF123F31) : null,
-        child: ListTile(
-        textColor: exam == Exam.nsct ? Colors.white : null,
-        iconColor: exam == Exam.nsct ? const Color(0xFFD1F879) : null,
-        leading: Icon(switch (exam) {
-          Exam.nsct => Icons.code, Exam.mdcat => Icons.medical_services_outlined,
-          Exam.nat => Icons.calculate_outlined, Exam.ielts => Icons.language,
-        }),
-        title: Text(exam.label),
-        subtitle: Text(exam == Exam.nsct ? 'Live learning and examinations' : '${exam.description} · Sample preview'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: _busy ? null : () => _run(() async {
-          _activeExam = exam;
-          await session.writeExamPreference(exam.name);
-          if (!mounted) return;
-          setState(() => _needsExamSelection = false);
-          await _choose(_variants.single);
-        }),
-      )),
-      TextButton(onPressed: _busy ? null : _signOut, child: const Text('Sign out')),
-    ])),
-  );
+  Widget _firstExamSelection(BuildContext context) {
+    final theme = Theme.of(context);
+    Future<void> select(Exam exam) => _run(() async {
+      _activeExam = exam;
+      await session.writeExamPreference(exam.name);
+      if (!mounted) return;
+      setState(() => _needsExamSelection = false);
+      await _choose(_variants.single);
+    });
+    return Scaffold(
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 24), children: [
+        Row(children: [
+          Expanded(child: Text('IQRAVERSE', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.secondary, fontWeight: FontWeight.w700))),
+          PopupMenuButton<String>(
+            tooltip: 'Account options',
+            enabled: !_busy,
+            onSelected: (_) => _signOut(),
+            itemBuilder: (_) => const [PopupMenuItem(value: 'signout', child: Text('Sign out'))],
+          ),
+        ]),
+        Text('Choose your exam', style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 8),
+        const Text('Switch workspaces anytime from Profile.'),
+        const SizedBox(height: 24),
+        Semantics(button: true, enabled: !_busy, child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _busy ? null : () => select(Exam.nsct),
+          child: const StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PRIMARY WORKSPACE', style: TextStyle(color: Color(0xFFD1F879), fontSize: 11, fontWeight: FontWeight.w700)),
+            SizedBox(height: 10),
+            Text('NSCT', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            SizedBox(height: 8),
+            Text('National Skill Competency Test'),
+          ])),
+        )),
+        const SizedBox(height: 16),
+        for (final exam in Exam.values.where((exam) => exam != Exam.nsct))
+          Card(child: ListTile(
+            title: Text(exam.label, style: theme.textTheme.titleMedium),
+            subtitle: Text(switch (exam) {
+              Exam.mdcat => 'Medical and dental admission',
+              Exam.nat => 'Pre-engineering',
+              Exam.ielts => 'Academic Reading',
+              Exam.nsct => exam.description,
+            }),
+            trailing: const Icon(Icons.chevron_right, size: 18),
+            onTap: _busy ? null : () => select(exam),
+          )),
+        const SizedBox(height: 30),
+        Text('Live availability follows the published catalog.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        if (_busy) const LinearProgressIndicator(),
+        if (_message != null) Text(_message!),
+      ])),
+    );
+  }
 
   Future<void> _switchExam() async {
     final next = await showModalBottomSheet<Exam>(
@@ -779,7 +804,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                     ),
                   ),
                 ),
-          child: const Text('Open Test'),
+          child: const StudyActionLabel('Open test'),
         ),
         if (!_available('mock'))
           const Text('Mock examinations are temporarily unavailable.'),

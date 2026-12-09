@@ -181,17 +181,18 @@ class ExamResultPanel extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
-            if (result['contentQuality'] == 'provisional') ...[
-              const StudyPanel(
-                child: Text(
-                  'Provisional score. Some source answers await verification.',
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
             StudyPanel(
               child: Column(
                 children: [
+                  StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('SCORE', style: TextStyle(color: Color(0xFFD1F879), fontWeight: FontWeight.w700, fontSize: 11)),
+                    const SizedBox(height: 8),
+                    Text('${result['earnedMarks'] ?? '—'} / ${result['availableMarks'] ?? '—'}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text(ratio == null ? 'Marks earned' : '${(ratio * 100).round()}% · Marks earned'),
+                    if (result['contentQuality'] == 'provisional') const Text('Provisional', style: TextStyle(fontSize: 12, color: Color(0xFFD3E8DA))),
+                  ])),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       SizedBox.square(
@@ -295,7 +296,7 @@ class ExamResultPanel extends StatelessWidget {
                               ),
                               Text(
                                 '${(_ratio(row)! * 100).round()}%',
-                                style: theme.textTheme.titleSmall,
+                                style: theme.textTheme.titleSmall?.copyWith(color: _ratio(row)! >= .8 ? green : _ratio(row)! >= .6 ? amber : red, fontWeight: FontWeight.w700),
                               ),
                             ],
                           ),
@@ -307,9 +308,7 @@ class ExamResultPanel extends StatelessWidget {
                                 : _ratio(row)! >= .6
                                 ? amber
                                 : red,
-                            backgroundColor: colors.outline.withValues(
-                              alpha: .28,
-                            ),
+                            backgroundColor: (_ratio(row)! >= .8 ? green : _ratio(row)! >= .6 ? amber : red).withValues(alpha: .16),
                             borderRadius: BorderRadius.circular(8),
                             minHeight: 6,
                           ),

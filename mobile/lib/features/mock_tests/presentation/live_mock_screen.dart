@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/widgets/study_panel.dart';
 import '../../../core/network/local_backend_session.dart';
 import '../data/mock_repository.dart';
 import '../domain/mock_clock.dart';
@@ -368,10 +369,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
     final theme = Theme.of(context);
     final item = _items.isEmpty ? null : _items[_index] as Map;
     return PopScope(canPop: !_active && !_busy, child: Scaffold(
-      appBar: AppBar(title: _active ? ValueListenableBuilder<int>(
-        valueListenable: _clockSeconds,
-        builder: (context, seconds, child) => Text('${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}'),
-      ) : const Text('NSCT Test'), automaticallyImplyLeading: !_active),
+      appBar: _active ? null : AppBar(leading: const BackButton(), toolbarHeight: 44),
       body: SafeArea(child: ListView(key: ValueKey(_active ? _index : -1), padding: const EdgeInsets.all(20), children: [
         if (_busy) const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
         if (_error != null) Text(_error!),
@@ -383,28 +381,33 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           const Text('Attempt finalized. Retrieve your server result.'),
           FilledButton(onPressed: _busy ? null : () => _run(_fetchResult), child: const Text('Retry result')),
         ] else if (_active && item != null) ...[
-          Text('Question ${_index + 1} / ${_items.length}', style: theme.textTheme.headlineSmall),
-          Text('${_answers.length} answers saved'),
+          Text('NSCT / SECURE TEST', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.secondary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<int>(valueListenable: _clockSeconds, builder: (context, seconds, child) => Text('${(seconds ~/ 3600).toString().padLeft(2,'0')}:${(seconds ~/ 60 % 60).toString().padLeft(2,'0')}:${(seconds % 60).toString().padLeft(2,'0')}', style: theme.textTheme.headlineMedium)),
+          const SizedBox(height: 8),
+          Text('Question ${_index + 1} of ${_items.length} · ${_answers.length} answers saved'),
+          const SizedBox(height: 10),
+          LinearProgressIndicator(value: (_answers.length / _items.length).clamp(0.0,1.0).toDouble()),
+          const SizedBox(height: 16),
           if (_savingItem != null) const Text('Saving answer…'),
-          Card(child: ListTile(
-            leading: Icon(Icons.shield_outlined, color: _violations > 0 ? theme.colorScheme.error : theme.colorScheme.primary),
+          Card(color: theme.colorScheme.secondaryContainer, child: ListTile(
             title: Text('App switches counted: $_violations / $_violationLimit'),
-            subtitle: Text('Leaving for ${_grace.inSeconds} seconds or longer counts as a violation. The server finalizes at the limit.'),
+            subtitle: const Text('The server finalizes the test at the limit.'),
           )),
           if (_pending.isNotEmpty) Text('${_pending.length} awaiting confirmation'),
           if (_violations >= _violationLimit) const Text('Finalizing your test…'),
           if (item['contentQuality'] == 'provisional') const Text('Source answer pending verification'),
-          LinearProgressIndicator(value: (_answers.length / _items.length).clamp(0.0,1.0).toDouble()),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           Text('${item['prompt']}', style: theme.textTheme.titleLarge),
-          for (final option in item['options'] as List)
+          const SizedBox(height: 16),
+          for (final (optionIndex, option) in (item['options'] as List).indexed)
             Card(child: ListTile(title: Text('${option['label']}'), selected: (_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id'],
-              leading: Icon((_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id'] ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+              leading: Text(String.fromCharCode(65 + optionIndex), style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: _canAnswer ? () => _run(() => _save(item['id'] as String, option['id'] as String)) : null)),
           const SizedBox(height: 20),
           TextButton(onPressed: !_canAnswer || _index == 0 ? null : () => setState(() => _index--), child: const Text('Previous')),
           const SizedBox(height: 10),
-          if (_index < _items.length - 1) FilledButton(onPressed: _canAnswer ? () => setState(() => _index++) : null, child: const Text('Next question')),
+          if (_index < _items.length - 1) FilledButton(onPressed: _canAnswer ? () => setState(() => _index++) : null, child: const StudyActionLabel('Next question')),
           const SizedBox(height: 10),
           if (_error != null || _pending.isNotEmpty) OutlinedButton(onPressed: _busy ? null : () => _run(_sync), child: const Text('Retry synchronization')),
           FilledButton.tonal(onPressed: !_canAnswer ? null : () async {
@@ -413,18 +416,23 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
               actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
                 FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Submit'))]));
             if (yes == true && mounted) await _run(_submit);
-          }, child: const Text('Submit Test')),
+          }, child: const StudyActionLabel('Submit Test')),
         ] else ...[
-          Text('100 MCQs · 120 minutes', style: theme.textTheme.headlineSmall),
+          Text('NSCT / TEST', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.secondary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Text('Secure mock', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 8),
+          const Text('100 questions · 120 minutes'),
           const SizedBox(height: 12),
-          const Card(child: ListTile(title: Text('Exam instructions'), subtitle: Text('The server controls timing and scoring.'))),
+          const StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('PUBLISHED FULL MOCK', style: TextStyle(color: Color(0xFFD1F879), fontSize: 11, fontWeight: FontWeight.w700)), SizedBox(height: 10), Text('Exam instructions', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)), SizedBox(height: 8), Text('The server controls timing and scoring.')])),
+          const SizedBox(height: 12),
           const Card(child: ListTile(title: Text('Stay in the app'), subtitle: Text('Leaving for three seconds may count as a violation.'))),
           const Card(child: ListTile(title: Text('App-switch limit'), subtitle: Text('The third counted event finalizes the examination.'))),
           const Card(child: ListTile(title: Text('Connection'), subtitle: Text('The deadline continues during interruptions.'))),
           CheckboxListTile(value: _accepted, onChanged: _busy ? null : (v) => setState(() => _accepted = v ?? false), title: const Text('I have read the instructions')),
           if (_blueprint == null && !_busy) const Text('No published full mock available. Refresh to retry.'),
-          OutlinedButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Refresh available test')),
-          FilledButton(onPressed: _busy || !_accepted || _blueprint == null ? null : () => _run(_start), child: const Text('Start Test')),
+          if (_blueprint == null || _error != null) OutlinedButton(onPressed: _busy ? null : () => _run(_load), child: const Text('Refresh available test')),
+          FilledButton(onPressed: _busy || !_accepted || _blueprint == null ? null : () => _run(_start), child: const StudyActionLabel('Start Test')),
         ],
       ])),
     ));

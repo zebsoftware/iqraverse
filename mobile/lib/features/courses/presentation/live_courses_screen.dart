@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/network/local_backend_session.dart';
 import 'topic_learning_screen.dart';
-import '../../../core/widgets/study_panel.dart';
 
 class LiveCoursesScreen extends StatefulWidget {
   const LiveCoursesScreen({super.key, required this.session, required this.subjects, required this.learningEnabled});
@@ -24,12 +23,12 @@ class _LiveCoursesScreenState extends State<LiveCoursesScreen> {
       const SizedBox(height: 8),
       const Text('Browse published syllabus materials.'),
       const SizedBox(height: 20),
-      Row(children: [
+      Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: theme.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(12)), child: Row(children: [
         Expanded(child: ChoiceChip(label: const Text('Browse'), selected: !_mine, onSelected: (_) => setState(() => _mine = false))),
         const SizedBox(width: 12),
         Expanded(child: ChoiceChip(label: const Text('My Courses'), selected: _mine, onSelected: (_) => setState(() => _mine = true))),
-      ]),
-      const SizedBox(height: 20),
+      ])),
+      const SizedBox(height: 16),
       if (_mine) ...[
         Card(child: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
           Icon(Icons.bookmark_border, size: 48, color: theme.colorScheme.primary),
@@ -43,10 +42,7 @@ class _LiveCoursesScreenState extends State<LiveCoursesScreen> {
       ] else ...[
         TextField(onChanged: (v) => setState(() => _query = v.trim()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search subjects')),
         const SizedBox(height: 20),
-        Text('NSCT learning materials', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        const Text('Open a subject to read its published study notes.'),
-        const SizedBox(height: 12),
+
         if (!widget.learningEnabled) const Text('Learning is temporarily unavailable.'),
         if (subjects.isEmpty) const Text('No matching subjects.'),
         for (final subject in subjects) Card(child: ListTile(
@@ -64,7 +60,7 @@ class _LiveCoursesScreenState extends State<LiveCoursesScreen> {
           ))),
         )),
         const SizedBox(height: 20),
-        StudyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: theme.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Instructor courses', style: theme.textTheme.titleMedium),
           const SizedBox(height: 6),
           const Text('Published instructor courses will appear when the course service is enabled.'),

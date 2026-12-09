@@ -241,59 +241,65 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               const Text('No published subjects loaded.'),
             ] else ...[
               const SizedBox(height: 16),
-              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child:
-                DropdownButtonFormField<String>(
-                  key: ValueKey(_subjectId),
-                  initialValue: _subjectId,
+              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Subject', style: theme.textTheme.titleMedium),
+                DropdownButtonHideUnderline(child: DropdownButton<String>(
+                  value: _subjectId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Subject', contentPadding: EdgeInsets.zero),
+                  hint: const Text('Choose subject'),
+                  icon: const Icon(Icons.chevron_right, size: 18),
                   items: [for (final subject in _subjects)
                     DropdownMenuItem(value: subject['id'] as String, child: Text('${subject['name']}', overflow: TextOverflow.ellipsis))],
                   onChanged: _busy ? null : (id) => setState(() { _subjectId = id; }),
-                ))),
-              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('Topics', style: TextStyle(fontWeight: FontWeight.w700)),
-                DropdownButtonHideUnderline(child: DropdownButton<String>(
-                  isExpanded: true,
-                  hint: const Text('Add a topic'),
-                  items: [
-                    if (visible.isNotEmpty) const DropdownMenuItem(value: '', child: Text('All topics in this subject')),
-                    for (final topic in visible)
-                      DropdownMenuItem(value: topic['id'] as String, child: Text('${topic['name']}', overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: _busy || visible.isEmpty ? null : (id) {
-                    if (id == null) return;
-                    if (id.isEmpty) {
-                      setState(() { _topics.addAll(visible.map((t) => t['id'] as String)); _key = null; });
-                    } else {
-                      _selectTopic(id, true);
-                    }
-                  },
-                )),
-                if (_topics.isEmpty) const Text('Choose one or more topics.')
-                else Wrap(spacing: 6, runSpacing: 4, children: [
-                  for (final subject in _subjects)
-                    for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
-                      if (_topics.contains(topic['id']))
-                        InputChip(label: Text('${topic['name']}'), onDeleted: _busy ? null : () => _selectTopic(topic['id'] as String, false)),
-                ]),
-                if (_topics.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(
-                  onPressed: _busy ? null : () => setState(() { _topics.clear(); _key = null; }),
-                  child: const Text('Clear selected topics'),
                 )),
               ]))),
-              const SizedBox(height: 2),
-              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: DropdownButtonFormField<String>(
-                initialValue: _difficulty,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Difficulty', contentPadding: EdgeInsets.zero),
-                items: [for (final level in difficulties) DropdownMenuItem(value: level, child: Text(_difficultyName(level)))],
-                onChanged: _busy ? null : (level) {
-                  if (level != null) {
-                    setState(() { _difficulty = level; _key = null; });
-                  }
-                },
-              ))),
+              Card(child: ListTile(
+                title: Text('Topics', style: theme.textTheme.titleMedium),
+                subtitle: Text(_topics.isEmpty ? 'Choose topics' : [
+                  for (final subject in _subjects)
+                    for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
+                      if (_topics.contains(topic['id'])) '${topic['name']}',
+                ].join(', '), maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: _busy ? null : () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (context) => StatefulBuilder(builder: (context, updateSheet) => SafeArea(
+                    child: SizedBox(height: MediaQuery.sizeOf(context).height * .65, child: Column(children: [
+                      ListTile(title: const Text('Topics'), trailing: TextButton(onPressed: () {
+                        setState(() { _topics.clear(); _key = null; }); updateSheet(() {});
+                      }, child: const Text('Clear'))),
+                      Expanded(child: ListView(children: [
+                        if (visible.isNotEmpty) ListTile(title: const Text('All topics in this subject'), onTap: () {
+                          setState(() { _topics.addAll(visible.map((t) => t['id'] as String)); _key = null; }); updateSheet(() {});
+                        }),
+                        for (final topic in visible) CheckboxListTile(
+                          title: Text('${topic['name']}'),
+                          value: _topics.contains(topic['id']),
+                          onChanged: (checked) { _selectTopic(topic['id'] as String, checked ?? false); updateSheet(() {}); },
+                        ),
+                        for (final subject in _subjects)
+                          for (final topic in (subject['topics'] as List? ?? []).whereType<Map>())
+                            if (_topics.contains(topic['id']) && !visible.any((t) => t['id'] == topic['id']))
+                              CheckboxListTile(title: Text('${topic['name']}'), value: true,
+                                onChanged: (_) { _selectTopic(topic['id'] as String, false); updateSheet(() {}); }),
+                      ])),
+                      Padding(padding: const EdgeInsets.all(16), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')))),
+                    ])),
+                  )),
+                ),
+              )),
+              Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Difficulty', style: theme.textTheme.titleMedium),
+                DropdownButtonHideUnderline(child: DropdownButton<String>(
+                  value: _difficulty, isExpanded: true,
+                  icon: const Icon(Icons.chevron_right, size: 18),
+                  items: [for (final level in difficulties) DropdownMenuItem(value: level, child: Text(_difficultyName(level)))],
+                  onChanged: _busy ? null : (level) {
+                    if (level != null) setState(() { _difficulty = level; _key = null; });
+                  },
+                )),
+              ]))),
               StudyPanel(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -328,6 +334,18 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 18),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: colors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Quiz summary', style: theme.textTheme.titleSmall?.copyWith(color: colors.onSecondaryContainer)),
+                      const SizedBox(height: 4),
+                      Text('${_topics.length} ${_topics.length == 1 ? 'topic' : 'topics'} · $_count questions · ${_difficultyName(_difficulty)}',
+                        style: TextStyle(color: colors.onSecondaryContainer)),
+                    ]),
+                  ),
             ],
           ],
         ),
@@ -340,17 +358,6 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: colors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Quiz summary', style: theme.textTheme.titleSmall?.copyWith(color: colors.onSecondaryContainer)),
-                      const SizedBox(height: 4),
-                      Text('${_topics.length} ${_topics.length == 1 ? 'topic' : 'topics'} · $_count questions · ${_difficultyName(_difficulty)}',
-                        style: TextStyle(color: colors.onSecondaryContainer)),
-                    ]),
-                  ),
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
@@ -358,7 +365,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                       onPressed: _busy || _topics.isEmpty
                           ? null
                           : () => _run(_start),
-                      child: Text(_busy ? 'Building quiz…' : 'Start practice'),
+                      child: StudyActionLabel(_busy ? 'Building quiz…' : 'Start practice'),
                     ),
                   ),
                 ],
@@ -418,11 +425,15 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
             ),
           if (_error != null) Text(_error!),
           if (attempt != null && item != null) ...[
+            Text('NSCT / PRACTICE', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.secondary, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
             Text(
               'Question ${_index + 1} of ${items.length}',
               style: theme.textTheme.headlineMedium,
             ),
+            const SizedBox(height: 8),
             Text('${_answers.length} answers saved'),
+            const SizedBox(height: 10),
             if (_savingItem != null) const Text('Saving answer…'),
             LinearProgressIndicator(value: _answers.length / items.length),
             if (item['contentQuality'] == 'provisional')
@@ -432,14 +443,11 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
               '${item['prompt']}',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            for (final option in (item['options'] as List))
+            const SizedBox(height: 16),
+            for (final (optionIndex, option) in (item['options'] as List).indexed)
               Card(
                 child: ListTile(
-                  leading: Icon(
-                    (_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id']
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                  ),
+                  leading: Text(String.fromCharCode(65 + optionIndex), style: const TextStyle(fontWeight: FontWeight.w700)),
                   title: Text('${option['label']}'),
                   selected: (_savingItem == item['id'] ? _savingOption : _answers[item['id']]) == option['id'],
                   onTap: _busy
@@ -473,7 +481,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
             if (_index + 1 < items.length)
               FilledButton(
                 onPressed: _busy ? null : () => setState(() => _index++),
-                child: const Text('Next question'),
+                child: const StudyActionLabel('Next question'),
               ),
             const SizedBox(height: 10),
             FilledButton.tonal(
@@ -508,7 +516,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                         });
                       }
                     },
-              child: const Text('Submit for grading'),
+              child: const StudyActionLabel('Submit for grading'),
             ),
           ],
         ],

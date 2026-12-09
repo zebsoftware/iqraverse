@@ -63,3 +63,14 @@ class StudyHero extends StatelessWidget {
     );
   }
 }
+
+class StudyActionLabel extends StatelessWidget {
+  const StudyActionLabel(this.label, {super.key});
+  final String label;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    Expanded(child: Text(label)),
+    const SizedBox(width: 8),
+    const Icon(Icons.arrow_forward, size: 18),
+  ]);
+}
