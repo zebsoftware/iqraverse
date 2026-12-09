@@ -192,57 +192,6 @@ class ExamResultPanel extends StatelessWidget {
                     Text(ratio == null ? 'Marks earned' : '${(ratio * 100).round()}% · Marks earned'),
                     if (result['contentQuality'] == 'provisional') const Text('Provisional', style: TextStyle(fontSize: 12, color: Color(0xFFD3E8DA))),
                   ])),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 92,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox.expand(
-                              child: CircularProgressIndicator(
-                                value: ratio ?? 0,
-                                strokeWidth: 9,
-                                strokeCap: StrokeCap.round,
-                                color: colors.primary,
-                                backgroundColor: colors.outline.withValues(
-                                  alpha: .28,
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: FittedBox(
-                                child: Text(
-                                  ratio == null
-                                      ? '—'
-                                      : '${(ratio * 100).round()}%',
-                                  style: theme.textTheme.headlineSmall,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${result['earnedMarks'] ?? '—'} / ${result['availableMarks'] ?? '—'}',
-                              style: theme.textTheme.headlineSmall,
-                            ),
-                            Text(
-                              sample ? 'Marks earned · Sample' : 'Marks earned',
-                              style: TextStyle(color: colors.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
                   Divider(height: 30, color: colors.outline),
                   Row(
                     children: [
