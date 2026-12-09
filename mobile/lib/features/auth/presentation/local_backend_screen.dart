@@ -604,7 +604,9 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           ],
         ),
         const SizedBox(height: 4),
-        Text('Hi, $name', style: theme.textTheme.headlineMedium),
+        Text('Ready to learn?', style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 4),
+        Text('Hi, $name · ${_activeExam.label}', style: TextStyle(color: colors.onSurfaceVariant)),
         if (_preview) ...[
           const SizedBox(height: 8),
           Text(
@@ -613,13 +615,13 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           ),
         ],
         const SizedBox(height: 20),
-        StudyPanel(
+        StudyHero(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.menu_book_outlined, color: colors.primary),
+              const Text('STUDY SYLLABUS', style: TextStyle(color: Color(0xFFD1F879), fontSize: 11, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              Text('Continue learning', style: theme.textTheme.titleLarge),
+              Text('Explore topics', style: theme.textTheme.titleLarge?.copyWith(color: Colors.white)),
               const SizedBox(height: 4),
               Text(
                 canResume
@@ -627,7 +629,7 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                     : _preview
                     ? 'Browse sample topics'
                     : 'Explore your syllabus',
-                style: TextStyle(color: colors.onSurfaceVariant),
+                style: const TextStyle(color: Color(0xFFD3E8DA)),
               ),
               const SizedBox(height: 12),
               if (!_preview && !_catalogLoaded)
@@ -650,25 +652,24 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: canPractice ? () => _openTab(2) : null,
-                icon: const Icon(Icons.quiz_outlined),
-                label: const Text('Build quiz'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: !_busy ? () => _openTab(1) : null,
-                icon: const Icon(Icons.timer_outlined),
-                label: const Text('Mock test'),
-              ),
-            ),
-          ],
-        ),
+        Card(child: ListTile(
+          title: const Text('Build my quiz', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('Pick topics, difficulty and question count'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: canPractice ? () => _openTab(2) : null,
+        )),
+        Card(child: ListTile(
+          title: const Text('Mock examination', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('Fixed pattern · Secure mode'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: !_busy ? () => _openTab(1) : null,
+        )),
+        Card(child: ListTile(
+          title: const Text('My progress', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('Topic accuracy and practice history'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: canPractice ? _progress : null,
+        )),
         const SizedBox(height: 22),
         if (_preview || _available('practice'))
           StudyPanel(
@@ -774,14 +775,19 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
       ]);
     } else if (_tab == 1) {
       children.addAll([
-        Text('Full mock examination', style: theme.textTheme.headlineMedium),
+        Text('Secure mock', style: theme.textTheme.headlineMedium),
         Text(name),
         if (variant['examCode'] == 'NSCT')
           const Text(
             'NSCT practice format: 100 MCQs · 120 minutes · 10 competency areas',
           ),
         const SizedBox(height: 16),
-        Text('Before you begin', style: theme.textTheme.titleLarge),
+        const StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('PUBLISHED FULL MOCK', style: TextStyle(color: Color(0xFFD1F879), fontSize: 11, fontWeight: FontWeight.w700)),
+          SizedBox(height: 8),
+          Text('Exam instructions', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+          SizedBox(height: 6), Text('The server controls timing and scoring.'),
+        ])),
         const ListTile(
           leading: Icon(Icons.timer_outlined),
           title: Text('Server-controlled countdown'),
@@ -1205,7 +1211,15 @@ class _LocalBackendScreenState extends ConsumerState<LocalBackendScreen> {
                         ? 'Enter the code sent to your email address.'
                         : _register ? 'Start your journey toward exam success.' : 'Sign in to continue your learning journey.',
                       textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
+                    if (credentials) ...[
+                      const StudyHero(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('IQRAVERSE', style: TextStyle(color: Color(0xFFD1F879), fontSize: 11, fontWeight: FontWeight.w700)),
+                        SizedBox(height: 8), Text('Your study space', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 21)),
+                        SizedBox(height: 6), Text('Study, practice and track your progress.'),
+                      ])),
+                      const SizedBox(height: 18),
+                    ],
                     if (_busy) const Padding(padding: EdgeInsets.all(8), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
                     if (_message != null)
                       Padding(

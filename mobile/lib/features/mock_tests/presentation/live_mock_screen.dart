@@ -407,7 +407,7 @@ class _LiveMockScreenState extends State<LiveMockScreen> with WidgetsBindingObse
           if (_index < _items.length - 1) FilledButton(onPressed: _canAnswer ? () => setState(() => _index++) : null, child: const Text('Next question')),
           const SizedBox(height: 10),
           if (_error != null || _pending.isNotEmpty) OutlinedButton(onPressed: _busy ? null : () => _run(_sync), child: const Text('Retry synchronization')),
-          FilledButton(onPressed: !_canAnswer ? null : () async {
+          FilledButton.tonal(onPressed: !_canAnswer ? null : () async {
             final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
               title: const Text('Submit final examination?'), content: Text('${_items.length - _answers.length} unanswered.'),
               actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),

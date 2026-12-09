@@ -16,11 +16,50 @@ class StudyPanel extends StatelessWidget {
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colors.outline),
+        borderRadius: BorderRadius.circular(14),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+/// Decorative reference-design hero. All data and actions are supplied by callers.
+class StudyHero extends StatelessWidget {
+  const StudyHero({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final heroColors = theme.colorScheme.copyWith(
+      primary: const Color(0xFFD1F879),
+      onPrimary: const Color(0xFF123F31),
+      onSurface: Colors.white,
+      onSurfaceVariant: const Color(0xFFD3E8DA),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: ColoredBox(
+        color: const Color(0xFF123F31),
+        child: Stack(children: [
+          const Positioned(right: -24, top: 16, child: DecoratedBox(
+            decoration: BoxDecoration(color: Color(0xFF245F49), shape: BoxShape.circle),
+            child: SizedBox(width: 110, height: 110),
+          )),
+          const Positioned(right: 12, top: 46, child: DecoratedBox(
+            decoration: BoxDecoration(color: Color(0xFFD1F879), shape: BoxShape.circle),
+            child: SizedBox(width: 48, height: 48),
+          )),
+          Theme(
+            data: theme.copyWith(colorScheme: heroColors,
+              textTheme: theme.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 82, 18),
+              child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: child),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

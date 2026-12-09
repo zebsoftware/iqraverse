@@ -162,7 +162,7 @@ class ExamResultPanel extends StatelessWidget {
               runSpacing: 8,
               spacing: 12,
               children: [
-                Text('Results', style: theme.textTheme.headlineMedium),
+                Text('Your result', style: theme.textTheme.headlineMedium),
                 Chip(
                   shape: const StadiumBorder(),
                   label: Text(reason, style: TextStyle(color: reasonColor)),

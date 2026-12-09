@@ -432,8 +432,8 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
           if (_error != null) Text(_error!),
           if (attempt != null && item != null) ...[
             Text(
-              'Question ${_index + 1} / ${items.length}',
-              style: theme.textTheme.titleLarge,
+              'Question ${_index + 1} of ${items.length}',
+              style: theme.textTheme.headlineMedium,
             ),
             Text('${_answers.length} answers saved'),
             if (_savingItem != null) const Text('Saving answer…'),
@@ -489,7 +489,7 @@ class _LivePracticeScreenState extends State<LivePracticeScreen> {
                 child: const Text('Next question'),
               ),
             const SizedBox(height: 10),
-            FilledButton(
+            FilledButton.tonal(
               onPressed: _busy
                   ? null
                   : () async {
